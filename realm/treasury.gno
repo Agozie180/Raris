@@ -1,6 +1,7 @@
 package raris
 
 import (
+	"chain/runtime/unsafe"
 	"strconv"
 	"time"
 )
@@ -49,6 +50,14 @@ func caller(cur realm) address {
 		panic("a direct wallet call is required")
 	}
 	return from.Address()
+}
+
+func noCoins(cur realm) address {
+	who := caller(cur)
+	if len(unsafe.OriginSend()) != 0 {
+		panic("this call does not accept coins")
+	}
+	return who
 }
 
 func now() int64 {
