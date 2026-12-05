@@ -129,3 +129,11 @@ func currentQuote(s *strategy, at int64) bool {
 func sourceKind(kind string) bool {
 	return kind == "market" || kind == "risk" || kind == "liquidity" || kind == "diligence"
 }
+
+func SetProvider(cur realm, id, kind string, provider address) {
+	s := marketOperator(id, noCoins(cur))
+	if !sourceKind(kind) {
+		panic("unknown evidence kind")
+	}
+	s.providers[kind] = provider
+}
