@@ -72,6 +72,34 @@ func candidateList(ids string) []assessment {
 	return result
 }
 
+func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64) {
+	s := strategies[row.id]
+	if !currentQuote(s, at) {
+		row.reason = "stale-quote"
+		return
+	}
+	liquidity := buyEvidence(0, rlm, v, d, row.id, "liquidity")
+	diligence := buyEvidence(0, rlm, v, d, row.id, "diligence")
+	if liquidity.revision == 0 || diligence.revision == 0 {
+		row.reason = "missing-liquidity-or-diligence"
+		return
+	}
+	market := buyEvidence(0, rlm, v, d, row.id, "market")
+	// Scores from market, liquidity and diligence are favorable when high.
+	row.risk = (2*row.risk + (100 - liquidity.value) + (100 - diligence.value)) / 4
+	row.confidence = (liquidity.value*4 + diligence.value*4 + market.value*2) / 10
+	if row.risk > v.limits.maxRisk || row.confidence < v.limits.minConfidence {
+		row.reason = "policy-rejected"
+		return
+	}
+	y := s.yield
+	if y > 1_500 {
+		y = 1_500
+	}
+	row.score = y + 10*row.confidence - 20*row.risk
+	row.reason = "eligible"
+}
+
 func buyEvidence(_ int, rlm realm, v *vault, d *decision, id, kind string) report {
 	s := strategies[id]
 	r := s.reports[kind]
