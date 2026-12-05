@@ -48,3 +48,16 @@ func safeText(s string, max int) bool {
 	}
 	return true
 }
+
+func validID(id string) bool {
+	if len(id) == 0 || len(id) > 24 || id[0] < 'a' || id[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(id); i++ {
+		c := id[i]
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
