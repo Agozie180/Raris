@@ -66,4 +66,12 @@ call Open '' 2000000 4000000 100000 500000 50 75
 call Deposit 5000000ugnot
 call RegisterStrategy 5000000ugnot orchard 'Orchard demo strategy' 600
 call Allow '' orchard true
+for kind in market risk liquidity diligence; do
+  call SetProvider '' orchard "$kind" "$OWNER"
+  score=90
+  if [ "$kind" = risk ]; then score=15; fi
+  call PublishEvidence '' orchard "$kind" 10000 "$score" 3600 'Demo publisher evidence'
+done
+call PublishQuote '' orchard 90000 110000
+call RunResearch '' "$OWNER" orchard 50000
 ```
