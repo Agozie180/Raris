@@ -33,3 +33,28 @@ func renderMarket(offset int) string {
 	}
 	return out.String()
 }
+
+func renderStrategy(id string) string {
+	s := strategies[id]
+	if s == nil {
+		return "Strategy unavailable."
+	}
+	var out strings.Builder
+	out.WriteString("# " + s.title + "\n\nStrategy `" + id + "` · Operator `" + string(s.operator) + "`.\n\n")
+	out.WriteString("Advertised yield " + number(s.yield) + " bps. Reserve " + number(s.reserve) + " ugnot.\n\n")
+	at := now()
+	if currentQuote(s, at) {
+		out.WriteString("Bid " + number(s.quote.bid) + " ugnot · Ask " + number(s.quote.ask) + " ugnot.\n\n")
+	} else {
+		out.WriteString("No current quote.\n\n")
+	}
+	out.WriteString("## Available research\n\n")
+	out.WriteString("| Type | Price (ugnot) | Publisher | Revision |\n| --- | ---: | --- | ---: |\n")
+	for _, kind := range evidenceKinds {
+		r := s.reports[kind]
+		if r.revision != 0 && r.publisher == s.providers[kind] && r.expires >= at {
+			out.WriteString("| " + kind + " | " + number(r.cost) + " | `" + string(r.publisher) + "` | " + number(r.revision) + " |\n")
+		}
+	}
+	return out.String()
+}
