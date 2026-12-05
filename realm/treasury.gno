@@ -81,6 +81,12 @@ func getVault(owner address) *vault {
 	return v
 }
 
+func active(v *vault) {
+	if v.paused {
+		panic("treasury is paused")
+	}
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
