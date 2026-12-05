@@ -59,6 +59,18 @@ func PlaceBuy(cur realm, owner address, runID, units, limit, validFor int64) int
 		status: "open", units: units, limit: limit, expires: at + validFor, runID: runID, approved: signer == owner})
 }
 
+func PlaceSell(cur realm, id string, units, limit, validFor int64) int64 {
+	owner := noCoins(cur)
+	v := getVault(owner)
+	active(v)
+	volume(units, limit)
+	if validFor <= 0 || validFor > maxOrderLife || units > v.positions[id] {
+		panic("invalid sell expiry or insufficient units")
+	}
+	return saveOrder(v, &order{owner: owner, signer: owner, strategy: id, side: "sell",
+		status: "open", units: units, limit: limit, expires: now() + validFor, approved: true})
+}
+
 func saveOrder(v *vault, o *order) int64 {
 	nextOrderID++
 	orders[nextOrderID] = o
