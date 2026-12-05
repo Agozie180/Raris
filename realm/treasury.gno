@@ -1,6 +1,9 @@
 package raris
 
-import "strconv"
+import (
+	"strconv"
+	"time"
+)
 
 const (
 	denom            = "ugnot"
@@ -38,4 +41,8 @@ var vaults = make(map[address]*vault)
 
 func number(n int64) string {
 	return strconv.FormatInt(n, 10)
+}
+
+func now() int64 {
+	return time.Now().Unix()
 }
