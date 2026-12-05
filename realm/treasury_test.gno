@@ -72,6 +72,21 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	if runs[limited].choice != "" || runs[limited].spent != 20 {
 		t.Fatal("research must abstain when the purchased evidence is insufficient")
 	}
+
+	SetAgent(cross(cur), testKeeper)
+	testing.SetRealm(testing.NewUserRealm(testKeeper))
+	orderID := PlaceBuy(cross(cur), testOwner, runID, 2, 100, 500)
+	mustAbort(t, "allocation limit or owner approval required", func() {
+		FillOrder(cross(cur), orderID)
+	})
+	testing.SetRealm(testing.NewUserRealm(testOwner))
+	ApproveOrder(cross(cur), orderID)
+	testing.SetRealm(testing.NewUserRealm(testKeeper))
+	FillOrder(cross(cur), orderID)
+	if vaults[testOwner].positions["steady"] != 2 || strategies["steady"].reserve != 3_200 ||
+		vaults[testOwner].balance != 730 || orders[orderID].executor != testKeeper {
+		t.Fatal("buy did not settle exactly once at the on-chain quote")
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
