@@ -1,5 +1,7 @@
 package raris
 
+import "strconv"
+
 const (
 	denom            = "ugnot"
 	moneyMax   int64 = 1_000_000_000_000
@@ -33,3 +35,7 @@ type vault struct {
 }
 
 var vaults = make(map[address]*vault)
+
+func number(n int64) string {
+	return strconv.FormatInt(n, 10)
+}
