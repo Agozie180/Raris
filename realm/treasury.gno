@@ -128,6 +128,12 @@ func SetPolicy(cur realm, allocation, daily, research, approval, maxRisk, minCon
 	chain.Emit("PolicyUpdated", "owner", string(owner))
 }
 
+func SetAgent(cur realm, agent address) {
+	owner := noCoins(cur)
+	getVault(owner).agent = agent
+	chain.Emit("AgentUpdated", "owner", string(owner), "agent", string(agent))
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
