@@ -119,6 +119,11 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	if orders[second].status != "open" || vaults[testOwner].balance != 829 {
 		t.Fatal("failed fill altered treasury or order")
 	}
+	CancelOrder(cross(cur), second)
+	Withdraw(cross(cur), 29)
+	if vaults[testOwner].balance != 800 || b.GetCoin(testOwner, denom) != 29 {
+		t.Fatal("withdrawal did not move ugnot to the owner")
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
