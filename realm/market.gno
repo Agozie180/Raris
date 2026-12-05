@@ -31,3 +31,6 @@ type strategy struct {
 	providers map[string]address
 	reports   map[string]report
 }
+
+var strategyIDs []string
+var strategies = make(map[string]*strategy)
