@@ -1,5 +1,7 @@
 package raris
 
+import "strings"
+
 const (
 	maxCandidates            = 8
 	recommendationLife int64 = 3_600
@@ -36,3 +38,36 @@ type decision struct {
 var nextRunID int64
 var runs = make(map[int64]*decision)
 var evidenceKinds = []string{"market", "risk", "liquidity", "diligence"}
+
+func candidateList(ids string) []assessment {
+	if len(ids) > maxCandidates*25 {
+		panic("too many candidates")
+	}
+	list := strings.Split(ids, ",")
+	if len(list) > maxCandidates {
+		panic("too many candidates")
+	}
+	result := make([]assessment, 0, len(list))
+	seen := make(map[string]bool)
+	for _, id := range list {
+		s := getStrategy(id)
+		if seen[id] || !s.enabled {
+			panic("duplicate or disabled candidate")
+		}
+		seen[id] = true
+		// Give more research priority to abnormally high advertised yields.
+		rank := s.yield
+		if rank > 1_500 {
+			rank += 1_500
+		}
+		row := assessment{id: id, rank: rank, risk: 100, reason: "not-allowlisted"}
+		i := len(result)
+		result = append(result, row)
+		for i > 0 && (result[i-1].rank < rank || result[i-1].rank == rank && result[i-1].id > id) {
+			result[i] = result[i-1]
+			i--
+		}
+		result[i] = row
+	}
+	return result
+}
