@@ -140,6 +140,16 @@ func Pause(cur realm, paused bool) {
 	chain.Emit("PauseUpdated", "owner", string(owner), "paused", strconv.FormatBool(paused))
 }
 
+func Deposit(cur realm) {
+	owner, amount := payment(cur)
+	v := getVault(owner)
+	if amount > moneyMax-v.balance {
+		panic("treasury balance limit")
+	}
+	v.balance += amount
+	chain.Emit("Deposited", "owner", string(owner), "ugnot", number(amount))
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
