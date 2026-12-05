@@ -13,3 +13,14 @@ Raris is live on `onyx-1`. [Open Raris](https://onyx.testnets.gno.land/r/g1z5h6r
 - The realm renders the market, treasury activity, and transaction details. Evidence receipts are also queryable as CSV.
 
 The strategy markets use operator-published quotes for internal test units. A buy credits units and sends ugnot from treasury accounting to that market's reserve. A sell retires units and pays ugnot from the reserve. Quote updates and reports are signed transactions, and the demo uses seeded test data. Reports and receipts are public on-chain. Published quotes can move before execution, so an order's price limit applies to the quote at the moment of fill.
+
+## Test
+
+Run from the repository root with the Gno CLI.
+
+```sh
+cd realm
+gno test -v .
+```
+
+Set `GNOROOT=/path/to/gno` if the Gno binary needs help finding its standard library. Tests cover real banker transfers inside the Gno VM, strategy selection and abstention, allocation and research limits, daily and quote boundaries, owner approval, pause, buy and sell price limits, cancellation and duplicate settlement.
