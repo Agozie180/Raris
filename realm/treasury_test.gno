@@ -51,6 +51,12 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	mustAbort(t, "research run limit exceeded", func() {
 		RunResearch(cross(cur), testOwner, "steady", 101)
 	})
+	runID := RunResearch(cross(cur), testOwner, "steady,flash", 80)
+	d := runs[runID]
+	if d == nil || d.choice != "steady" || d.spent != 50 || len(d.receipts) != 5 ||
+		d.assessments[0].reason != "risk-limit" || d.confidence != 90 {
+		t.Fatalf("unexpected research result: %v", d)
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
