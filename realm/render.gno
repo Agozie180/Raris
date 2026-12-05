@@ -7,6 +7,38 @@ import (
 
 const pageSize = 12
 
+func Render(path string) string {
+	path = strings.Trim(path, "/")
+	if path == "" {
+		return renderMarket(0)
+	}
+	parts := strings.Split(path, "/")
+	if len(parts) != 2 {
+		return "Page unavailable. Use the realm homepage to find markets and treasury activity."
+	}
+	if parts[0] == "strategy" {
+		return renderStrategy(parts[1])
+	}
+	if parts[0] == "treasury" {
+		return renderVault(address(parts[1]))
+	}
+	id, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || id < 0 {
+		return "Enter a valid page or activity ID."
+	}
+	switch parts[0] {
+	case "markets":
+		if id <= int64(len(strategyIDs)) {
+			return renderMarket(int(id))
+		}
+	case "run":
+		return renderRun(id)
+	case "order":
+		return renderOrder(id)
+	}
+	return "Page unavailable."
+}
+
 func renderMarket(offset int) string {
 	var out strings.Builder
 	out.WriteString("# Raris\n\nResearch strategies, manage a GNOT treasury, and settle limit orders.\n\n")
