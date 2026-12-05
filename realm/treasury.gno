@@ -94,6 +94,15 @@ func authorize(v *vault, owner, signer address) {
 	active(v)
 }
 
+func newPolicy(allocation, daily, research, approval, maxRisk, minConfidence int64) policy {
+	if !validMoney(daily) || !validMoney(allocation) || !validMoney(research) ||
+		allocation > daily || research > daily || approval < 0 || approval > allocation ||
+		maxRisk < 0 || maxRisk > 100 || minConfidence < 0 || minConfidence > 100 {
+		panic("invalid treasury policy")
+	}
+	return policy{allocation, daily, research, approval, maxRisk, minConfidence}
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
