@@ -58,3 +58,10 @@ func renderStrategy(id string) string {
 	}
 	return out.String()
 }
+
+func outcome(d *decision) string {
+	if d.choice == "" {
+		return "abstained"
+	}
+	return "recommended " + d.choice
+}
