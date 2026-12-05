@@ -60,6 +60,15 @@ func noCoins(cur realm) address {
 	return who
 }
 
+func payment(cur realm) (address, int64) {
+	who := caller(cur)
+	coins := unsafe.OriginSend()
+	if len(coins) != 1 || coins[0].Denom != denom || !validMoney(coins[0].Amount) {
+		panic("send a positive ugnot payment within the amount limit")
+	}
+	return who, coins[0].Amount
+}
+
 func validMoney(n int64) bool {
 	return n > 0 && n <= moneyMax
 }
