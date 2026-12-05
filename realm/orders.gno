@@ -17,3 +17,6 @@ type order struct {
 	fillPrice int64
 	settled   int64
 }
+
+var nextOrderID int64
+var orders = make(map[int64]*order)
