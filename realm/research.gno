@@ -1,6 +1,9 @@
 package raris
 
-import "strings"
+import (
+	"chain"
+	"strings"
+)
 
 const (
 	maxCandidates            = 8
@@ -70,6 +73,60 @@ func candidateList(ids string) []assessment {
 		result[i] = row
 	}
 	return result
+}
+
+// RunResearch screens up to eight comma-separated strategy IDs. It pays for
+// usable evidence and stores a recommendation or abstention in the same tx.
+func RunResearch(cur realm, owner address, ids string, budget int64) int64 {
+	signer := noCoins(cur)
+	v := getVault(owner)
+	authorize(v, owner, signer)
+	if !validMoney(budget) || budget > v.limits.research {
+		panic("research run limit exceeded")
+	}
+	at := now()
+	if budget > available(v, at) {
+		panic("research budget exceeds treasury balance or daily limit")
+	}
+	d := &decision{owner: owner, signer: signer, when: at, budget: budget, assessments: candidateList(ids)}
+	// Screen the full shortlist before buying deeper evidence.
+	for i := range d.assessments {
+		row := &d.assessments[i]
+		if !v.allowed[row.id] {
+			continue
+		}
+		risk := buyEvidence(0, cur, v, d, row.id, "risk")
+		row.reason = "missing-risk"
+		if risk.revision == 0 {
+			continue
+		}
+		row.risk = risk.value
+		row.reason = "risk-screened"
+		if row.risk > v.limits.maxRisk {
+			row.reason = "risk-limit"
+		}
+	}
+
+	var best int64
+	for i := range d.assessments {
+		row := &d.assessments[i]
+		if row.reason != "risk-screened" {
+			continue
+		}
+		evaluate(0, cur, v, d, row, at)
+		if row.reason == "eligible" && (d.choice == "" || row.score > best) {
+			d.choice = row.id
+			d.risk = row.risk
+			d.confidence = row.confidence
+			best = row.score
+		}
+	}
+	nextRunID++
+	runs[nextRunID] = d
+	v.runIDs = append(v.runIDs, nextRunID)
+	chain.Emit("ResearchCompleted", "owner", string(owner), "run", number(nextRunID), "selected", d.choice,
+		"ugnot", number(d.spent), "risk", number(d.risk), "confidence", number(d.confidence))
+	return nextRunID
 }
 
 func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64) {
