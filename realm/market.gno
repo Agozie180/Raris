@@ -10,3 +10,12 @@ type quote struct {
 	ask  int64
 	when int64
 }
+
+type report struct {
+	publisher address
+	cost      int64
+	value     int64
+	revision  int64
+	expires   int64
+	note      string
+}
