@@ -87,6 +87,10 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 		vaults[testOwner].balance != 730 || orders[orderID].executor != testKeeper {
 		t.Fatal("buy did not settle exactly once at the on-chain quote")
 	}
+	mustAbort(t, "order is not open", func() { FillOrder(cross(cur), orderID) })
+	mustAbort(t, "allocation limit exceeded", func() {
+		PlaceBuy(cross(cur), testOwner, runID, 3, 100, 500)
+	})
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
