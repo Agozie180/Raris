@@ -97,3 +97,13 @@ func ApproveOrder(cur realm, id int64) {
 	o.approved = true
 	chain.Emit("OrderApproved", "order", number(id), "owner", string(owner))
 }
+
+func CancelOrder(cur realm, id int64) {
+	owner := noCoins(cur)
+	o := openOrder(id)
+	if o.owner != owner {
+		panic("order owner required")
+	}
+	o.status = "cancelled"
+	chain.Emit("OrderCancelled", "order", number(id), "owner", string(owner))
+}
