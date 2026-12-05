@@ -1,5 +1,7 @@
 package raris
 
+import "chain"
+
 const (
 	quoteLife       int64 = 900
 	evidenceMaxLife int64 = 604_800
@@ -76,4 +78,19 @@ func marketOperator(id string, who address) *strategy {
 		panic("strategy operator required")
 	}
 	return s
+}
+
+// RegisterStrategy opens a quote market and deposits its initial redemption reserve.
+func RegisterStrategy(cur realm, id, title string, yieldBPS int64) {
+	who, amount := payment(cur)
+	if !validID(id) || !safeText(title, 64) || yieldBPS < 0 || yieldBPS > 100_000 ||
+		strategies[id] != nil {
+		panic("invalid or unavailable strategy")
+	}
+	strategyIDs = append(strategyIDs, id)
+	strategies[id] = &strategy{
+		operator: who, title: title, yield: yieldBPS, enabled: true, reserve: amount,
+		providers: make(map[string]address), reports: make(map[string]report),
+	}
+	chain.Emit("StrategyRegistered", "strategy", id, "operator", string(who), "reserve", number(amount))
 }
