@@ -19,3 +19,16 @@ type assessment struct {
 	score      int64
 	reason     string
 }
+
+type decision struct {
+	owner       address
+	signer      address
+	when        int64
+	budget      int64
+	spent       int64
+	choice      string
+	risk        int64
+	confidence  int64
+	receipts    []receipt
+	assessments []assessment
+}
