@@ -61,3 +61,11 @@ func validID(id string) bool {
 	}
 	return true
 }
+
+func getStrategy(id string) *strategy {
+	s := strategies[id]
+	if s == nil {
+		panic("unknown strategy")
+	}
+	return s
+}
