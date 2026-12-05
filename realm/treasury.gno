@@ -174,6 +174,17 @@ func spendToday(v *vault, now int64) int64 {
 	return 0
 }
 
+func available(v *vault, now int64) int64 {
+	left := v.limits.daily - spendToday(v, now)
+	if left < 0 {
+		return 0
+	}
+	if left < v.balance {
+		return left
+	}
+	return v.balance
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
