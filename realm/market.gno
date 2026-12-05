@@ -104,3 +104,11 @@ func FundStrategy(cur realm, id string) {
 	s.reserve += amount
 	chain.Emit("StrategyFunded", "strategy", id, "ugnot", number(amount))
 }
+
+func SetStrategyEnabled(cur realm, id string, enabled bool) {
+	s := marketOperator(id, noCoins(cur))
+	s.enabled = enabled
+	if !enabled {
+		s.quote = quote{}
+	}
+}
