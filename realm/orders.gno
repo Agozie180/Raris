@@ -87,3 +87,13 @@ func openOrder(id int64) *order {
 	}
 	return o
 }
+
+func ApproveOrder(cur realm, id int64) {
+	owner := noCoins(cur)
+	o := openOrder(id)
+	if o.owner != owner || o.side != "buy" || now() >= o.expires {
+		panic("a current buy order owned by this wallet is required")
+	}
+	o.approved = true
+	chain.Emit("OrderApproved", "order", number(id), "owner", string(owner))
+}
