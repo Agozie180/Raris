@@ -121,3 +121,7 @@ func PublishQuote(cur realm, id string, bid, ask int64) {
 	s.quote = quote{bid, ask, now()}
 	chain.Emit("QuotePublished", "strategy", id, "bid", number(bid), "ask", number(ask))
 }
+
+func currentQuote(s *strategy, at int64) bool {
+	return s.enabled && s.quote.ask > 0 && at >= s.quote.when && at-s.quote.when <= quoteLife
+}
