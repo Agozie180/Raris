@@ -1,5 +1,7 @@
 package raris
 
+import "chain"
+
 const maxOrderLife int64 = 604_800
 
 type order struct {
@@ -38,4 +40,13 @@ func buyDecision(v *vault, owner address, runID, at int64) *decision {
 		panic("recommendation no longer meets the treasury policy")
 	}
 	return d
+}
+
+func saveOrder(v *vault, o *order) int64 {
+	nextOrderID++
+	orders[nextOrderID] = o
+	v.orderIDs = append(v.orderIDs, nextOrderID)
+	chain.Emit("OrderPlaced", "order", number(nextOrderID), "owner", string(o.owner),
+		"side", o.side, "strategy", o.strategy, "limit", number(o.limit))
+	return nextOrderID
 }
