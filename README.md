@@ -88,3 +88,9 @@ call FillOrder '' "$SELL_ID"
 ```
 
 Use the order IDs returned by the corresponding place transactions for `BUY_ID` and `SELL_ID`. Append `:treasury/$OWNER`, `:run/$RUN_ID`, or `:order/$BUY_ID` to the realm URL for the activity views. Add `$help` to the realm URL to see callable functions.
+
+Query a run's evidence receipts with `gnokey`.
+
+```sh
+"$GNOKEY" query -remote "$RPC" -data "$REALM.ReceiptCSV($RUN_ID)" vm/qeval
+```
