@@ -43,6 +43,14 @@ func number(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
+func caller(cur realm) address {
+	from := cur.Previous()
+	if !from.IsUserCall() || from.Address() == "" {
+		panic("a direct wallet call is required")
+	}
+	return from.Address()
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
