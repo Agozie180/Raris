@@ -65,3 +65,10 @@ func outcome(d *decision) string {
 	}
 	return "recommended " + d.choice
 }
+
+func orderStatus(o *order) string {
+	if o.status == "open" && now() >= o.expires {
+		return "expired"
+	}
+	return o.status
+}
