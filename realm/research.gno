@@ -71,3 +71,16 @@ func candidateList(ids string) []assessment {
 	}
 	return result
 }
+
+func buyEvidence(_ int, rlm realm, v *vault, d *decision, id, kind string) report {
+	s := strategies[id]
+	r := s.reports[kind]
+	if r.revision == 0 || r.publisher != s.providers[kind] || r.expires < d.when || r.cost > d.budget-d.spent {
+		return report{}
+	}
+	debit(v, r.cost, d.when)
+	d.spent += r.cost
+	d.receipts = append(d.receipts, receipt{id, kind, r})
+	send(0, rlm, r.publisher, r.cost)
+	return r
+}
