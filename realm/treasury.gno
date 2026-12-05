@@ -121,6 +121,13 @@ func newPolicy(allocation, daily, research, approval, maxRisk, minConfidence int
 	return policy{allocation, daily, research, approval, maxRisk, minConfidence}
 }
 
+func SetPolicy(cur realm, allocation, daily, research, approval, maxRisk, minConfidence int64) {
+	owner := noCoins(cur)
+	v := getVault(owner)
+	v.limits = newPolicy(allocation, daily, research, approval, maxRisk, minConfidence)
+	chain.Emit("PolicyUpdated", "owner", string(owner))
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
