@@ -141,6 +141,17 @@ func Pause(cur realm, paused bool) {
 	chain.Emit("PauseUpdated", "owner", string(owner), "paused", strconv.FormatBool(paused))
 }
 
+func Allow(cur realm, id string, allowed bool) {
+	owner := noCoins(cur)
+	getStrategy(id)
+	v := getVault(owner)
+	if _, exists := v.allowed[id]; !exists {
+		v.strategyIDs = append(v.strategyIDs, id)
+	}
+	v.allowed[id] = allowed
+	chain.Emit("AllowlistUpdated", "owner", string(owner), "strategy", id, "allowed", strconv.FormatBool(allowed))
+}
+
 func Deposit(cur realm) {
 	owner, amount := payment(cur)
 	v := getVault(owner)
