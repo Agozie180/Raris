@@ -185,6 +185,15 @@ func available(v *vault, now int64) int64 {
 	return v.balance
 }
 
+func debit(v *vault, amount, now int64) {
+	if !validMoney(amount) || amount > available(v, now) {
+		panic("treasury balance or daily limit exceeded")
+	}
+	v.dailySpent = spendToday(v, now) + amount
+	v.day = now / daySeconds
+	v.balance -= amount
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
