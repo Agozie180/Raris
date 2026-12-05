@@ -2,6 +2,8 @@ package raris
 
 import (
 	"chain"
+	"chain/banker"
+	"strings"
 	"testing"
 	"time"
 )
@@ -56,6 +58,14 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	if d == nil || d.choice != "steady" || d.spent != 50 || len(d.receipts) != 5 ||
 		d.assessments[0].reason != "risk-limit" || d.confidence != 90 {
 		t.Fatalf("unexpected research result: %v", d)
+	}
+	b := banker.NewReadonlyBanker()
+	if b.GetCoin(testPublisher, denom) != 50 || vaults[testOwner].balance != 950 {
+		t.Fatal("evidence proceeds and treasury balances did not reconcile")
+	}
+	if !strings.Contains(ReceiptCSV(runID), "Signed test report") ||
+		!strings.Contains(Render("run/"+number(runID)), "recommended steady") {
+		t.Fatal("research output did not include the recorded result")
 	}
 }
 
