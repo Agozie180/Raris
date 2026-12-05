@@ -35,3 +35,4 @@ type decision struct {
 
 var nextRunID int64
 var runs = make(map[int64]*decision)
+var evidenceKinds = []string{"market", "risk", "liquidity", "diligence"}
