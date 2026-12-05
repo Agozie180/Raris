@@ -27,3 +27,15 @@ func volume(units, price int64) int64 {
 	}
 	return units * price
 }
+
+func buyDecision(v *vault, owner address, runID, at int64) *decision {
+	d := runs[runID]
+	if d == nil || d.owner != owner || d.choice == "" ||
+		at < d.when || at-d.when > recommendationLife {
+		panic("a current treasury recommendation is required")
+	}
+	if !v.allowed[d.choice] || d.risk > v.limits.maxRisk || d.confidence < v.limits.minConfidence {
+		panic("recommendation no longer meets the treasury policy")
+	}
+	return d
+}
