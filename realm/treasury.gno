@@ -1,6 +1,7 @@
 package raris
 
 import (
+	"chain"
 	"chain/runtime/unsafe"
 	"strconv"
 	"time"
@@ -92,6 +93,23 @@ func authorize(v *vault, owner, signer address) {
 		panic("treasury owner or agent required")
 	}
 	active(v)
+}
+
+// Open creates a treasury with explicit limits in ugnot. Approval is an upper
+// bound on unsupervised allocation by a delegated agent. Zero requires approval
+// for all agent buys.
+func Open(cur realm, allocation, daily, research, approval, maxRisk, minConfidence int64) {
+	owner := noCoins(cur)
+	if vaults[owner] != nil {
+		panic("treasury already exists")
+	}
+	vaults[owner] = &vault{
+		limits:    newPolicy(allocation, daily, research, approval, maxRisk, minConfidence),
+		allowed:   make(map[string]bool),
+		positions: make(map[string]int64),
+		allocated: make(map[string]int64),
+	}
+	chain.Emit("TreasuryOpened", "owner", string(owner))
 }
 
 func newPolicy(allocation, daily, research, approval, maxRisk, minConfidence int64) policy {
