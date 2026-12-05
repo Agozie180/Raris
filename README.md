@@ -45,3 +45,25 @@ printf 'module = "%s"\ngno = "0.9"\n' "$REALM" > "$STAGE/gnomod.toml"
 ```
 
 Check the transaction result after uploading. Onyx initially parks new packages for its approval service. The realm opens at `https://onyx.testnets.gno.land/r/$OWNER/raris` once active. [Onyx network](https://docs.gno.land/resources/gnoland-networks) · [Onyx faucet](https://faucet.gno.land) · [Gnokey guide](https://docs.gno.land/users/interact-with-gnokey)
+
+## Demo after activation
+
+The examples use one wallet to seed and operate a test market, then use its treasury to buy and sell. They require about 10 GNOT in test reserves plus transaction fees. Every number passed to a method is an integer. One GNOT equals 1,000,000 ugnot.
+
+```sh
+call() {
+  local fn="$1"
+  local amount="$2"
+  shift 2
+  local args=()
+  for item in "$@"; do args+=(-args "$item"); done
+  if [ -n "$amount" ]; then args+=(-send "$amount"); fi
+  "$GNOKEY" maketx call -remote "$RPC" -chainid onyx-1 -broadcast \
+    -gas-fee 1000000ugnot -gas-wanted 20000000 -max-deposit 20000000ugnot -pkgpath "$REALM" -func "$fn" "${args[@]}" "$KEY"
+}
+
+call Open '' 2000000 4000000 100000 500000 50 75
+call Deposit 5000000ugnot
+call RegisterStrategy 5000000ugnot orchard 'Orchard demo strategy' 600
+call Allow '' orchard true
+```
