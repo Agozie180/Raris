@@ -73,6 +73,14 @@ func validMoney(n int64) bool {
 	return n > 0 && n <= moneyMax
 }
 
+func getVault(owner address) *vault {
+	v := vaults[owner]
+	if v == nil {
+		panic("open a treasury first")
+	}
+	return v
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
