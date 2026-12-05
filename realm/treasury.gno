@@ -31,3 +31,5 @@ type vault struct {
 	runIDs      []int64
 	orderIDs    []int64
 }
+
+var vaults = make(map[address]*vault)
