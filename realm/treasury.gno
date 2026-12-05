@@ -2,6 +2,7 @@ package raris
 
 import (
 	"chain"
+	"chain/banker"
 	"chain/runtime/unsafe"
 	"strconv"
 	"time"
@@ -148,6 +149,11 @@ func Deposit(cur realm) {
 	}
 	v.balance += amount
 	chain.Emit("Deposited", "owner", string(owner), "ugnot", number(amount))
+}
+
+func send(_ int, rlm realm, to address, amount int64) {
+	b := banker.NewBanker(banker.BankerTypeRealmSend, rlm)
+	b.SendCoins(rlm.Address(), to, chain.NewCoins(chain.NewCoin(denom, amount)))
 }
 
 func now() int64 {
