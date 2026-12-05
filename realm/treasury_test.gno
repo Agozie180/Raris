@@ -105,6 +105,20 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 		vaults[testOwner].balance != 829 || !strings.Contains(Render("order/"+number(sellID)), "Filled at 99") {
 		t.Fatal("sell did not redeem at the qualifying bid")
 	}
+
+	testing.SetRealm(testing.NewUserRealm(testOwner))
+	second := PlaceBuy(cross(cur), testOwner, runID, 2, 100, 500)
+	mustAbort(t, "ask exceeds buy limit", func() { FillOrder(cross(cur), second) })
+	testing.SetRealm(testing.NewUserRealm(testPublisher))
+	PublishQuote(cross(cur), "steady", 89, 90)
+	testing.SetRealm(testing.NewUserRealm(testOwner))
+	SetPolicy(cross(cur), 400, 410, 100, 100, 50, 75)
+	mustAbort(t, "treasury balance or daily limit exceeded", func() {
+		FillOrder(cross(cur), second)
+	})
+	if orders[second].status != "open" || vaults[testOwner].balance != 829 {
+		t.Fatal("failed fill altered treasury or order")
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
