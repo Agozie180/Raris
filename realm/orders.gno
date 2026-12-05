@@ -50,3 +50,11 @@ func saveOrder(v *vault, o *order) int64 {
 		"side", o.side, "strategy", o.strategy, "limit", number(o.limit))
 	return nextOrderID
 }
+
+func openOrder(id int64) *order {
+	o := orders[id]
+	if o == nil || o.status != "open" {
+		panic("order is not open")
+	}
+	return o
+}
