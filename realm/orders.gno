@@ -108,6 +108,32 @@ func CancelOrder(cur realm, id int64) {
 	chain.Emit("OrderCancelled", "order", number(id), "owner", string(owner))
 }
 
+// FillOrder is permissionless. It settles the entire order at the current
+// on-chain quote if the limit and current treasury policy permit execution.
+func FillOrder(cur realm, id int64) {
+	executor := noCoins(cur)
+	o := openOrder(id)
+	v := getVault(o.owner)
+	active(v)
+	at := now()
+	if at >= o.expires {
+		panic("order has expired")
+	}
+	s := getStrategy(o.strategy)
+	if !currentQuote(s, at) {
+		panic("a fresh strategy quote is required")
+	}
+	if o.side == "buy" {
+		fillBuy(v, o, s, at)
+	} else {
+		fillSell(v, o, s)
+	}
+	o.status = "filled"
+	o.executor = executor
+	chain.Emit("OrderFilled", "order", number(id), "owner", string(o.owner),
+		"side", o.side, "price", number(o.fillPrice), "ugnot", number(o.settled))
+}
+
 func fillBuy(v *vault, o *order, s *strategy, at int64) {
 	buyDecision(v, o.owner, o.runID, at)
 	if !o.approved && o.signer != v.agent {
