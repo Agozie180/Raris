@@ -24,3 +24,24 @@ gno test -v .
 ```
 
 Set `GNOROOT=/path/to/gno` if the Gno binary needs help finding its standard library. Tests cover real banker transfers inside the Gno VM, strategy selection and abstention, allocation and research limits, daily and quote boundaries, owner approval, pause, buy and sell price limits, cancellation and duplicate settlement.
+
+## Deploy to Onyx
+
+Use `gnokey`, a funded Onyx key, and the key's address namespace. The checked-in module path is for local tests. The commands below stage just the production modules and update the module path before uploading.
+
+```sh
+export GNOKEY=gnokey
+export RPC=https://rpc.onyx.testnets.gno.land
+export KEY=raris
+export OWNER=g1_your_onyx_address
+export REALM="gno.land/r/$OWNER/raris"
+export STAGE="$(mktemp -d)"
+cp realm/treasury.gno realm/market.gno realm/research.gno realm/orders.gno realm/render.gno "$STAGE/"
+printf 'module = "%s"\ngno = "0.9"\n' "$REALM" > "$STAGE/gnomod.toml"
+
+"$GNOKEY" maketx addpkg -remote "$RPC" -chainid onyx-1 -broadcast \
+  -gas-fee 10000000ugnot -gas-wanted 65000000 -max-deposit 20000000ugnot \
+  -pkgpath "$REALM" -pkgdir "$STAGE" "$KEY"
+```
+
+Check the transaction result after uploading. Onyx initially parks new packages for its approval service. The realm opens at `https://onyx.testnets.gno.land/r/$OWNER/raris` once active. [Onyx network](https://docs.gno.land/resources/gnoland-networks) · [Onyx faucet](https://faucet.gno.land) · [Gnokey guide](https://docs.gno.land/users/interact-with-gnokey)
