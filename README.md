@@ -75,3 +75,16 @@ done
 call PublishQuote '' orchard 90000 110000
 call RunResearch '' "$OWNER" orchard 50000
 ```
+
+Read the run ID from the transaction result. Place a buy at a limit of 100,000 ugnot per unit. The initial 110,000 ask leaves it open. Update the quote and fill at 99,000 ugnot per unit, then place and fill a sell for one unit.
+
+```sh
+call PlaceBuy '' "$OWNER" "$RUN_ID" 2 100000 1800
+call PublishQuote '' orchard 93000 99000
+call FillOrder '' "$BUY_ID"
+call PlaceSell '' orchard 1 95000 1800
+call PublishQuote '' orchard 97000 102000
+call FillOrder '' "$SELL_ID"
+```
+
+Use the order IDs returned by the corresponding place transactions for `BUY_ID` and `SELL_ID`. Append `:treasury/$OWNER`, `:run/$RUN_ID`, or `:order/$BUY_ID` to the realm URL for the activity views. Add `$help` to the realm URL to see callable functions.
