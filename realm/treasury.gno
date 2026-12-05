@@ -151,6 +151,17 @@ func Deposit(cur realm) {
 	chain.Emit("Deposited", "owner", string(owner), "ugnot", number(amount))
 }
 
+func Withdraw(cur realm, amount int64) {
+	owner := noCoins(cur)
+	v := getVault(owner)
+	if !validMoney(amount) || amount > v.balance {
+		panic("insufficient treasury balance")
+	}
+	v.balance -= amount
+	send(0, cur, owner, amount)
+	chain.Emit("Withdrawn", "owner", string(owner), "ugnot", number(amount))
+}
+
 func send(_ int, rlm realm, to address, amount int64) {
 	b := banker.NewBanker(banker.BankerTypeRealmSend, rlm)
 	b.SendCoins(rlm.Address(), to, chain.NewCoins(chain.NewCoin(denom, amount)))
