@@ -143,3 +143,23 @@ func orderStatus(o *order) string {
 	}
 	return o.status
 }
+
+func renderOrder(id int64) string {
+	o := orders[id]
+	if o == nil {
+		return "Order unavailable."
+	}
+	var out strings.Builder
+	out.WriteString("# Limit order " + number(id) + "\n\n" + o.side + " " + number(o.units) + " " + o.strategy +
+		" units. Limit " + number(o.limit) + " ugnot per unit. Status **" + orderStatus(o) + "**.\n\n")
+	out.WriteString("Owner `" + string(o.owner) + "`. Submitted by `" + string(o.signer) + "`.\n\n")
+	if o.runID != 0 {
+		out.WriteString("Research `:run/" + number(o.runID) + "`. Explicit owner approval " +
+			strconv.FormatBool(o.approved) + ".\n\n")
+	}
+	if o.status == "filled" {
+		out.WriteString("Filled at " + number(o.fillPrice) + " ugnot per unit. Settled " + number(o.settled) +
+			" ugnot. Executor `" + string(o.executor) + "`.\n")
+	}
+	return out.String()
+}
