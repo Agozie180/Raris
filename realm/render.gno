@@ -116,6 +116,27 @@ func outcome(d *decision) string {
 	return "recommended " + d.choice
 }
 
+func renderRun(id int64) string {
+	d := runs[id]
+	if d == nil {
+		return "Research run unavailable."
+	}
+	var out strings.Builder
+	out.WriteString("# Research run " + number(id) + "\n\nWallet `" + string(d.owner) + "`. " +
+		outcome(d) + ". Spent " + number(d.spent) + " of " + number(d.budget) + " ugnot.\n\n")
+	out.WriteString("| Strategy | Risk | Confidence | Result |\n| --- | ---: | ---: | --- |\n")
+	for _, a := range d.assessments {
+		out.WriteString("| " + a.id + " | " + number(a.risk) + " | " + number(a.confidence) + " | " + a.reason + " |\n")
+	}
+	out.WriteString("\n## Paid evidence receipts\n\n")
+	for _, r := range d.receipts {
+		out.WriteString("- " + r.strategy + " · " + r.kind + " revision " + number(r.report.revision) +
+			" · " + number(r.report.cost) + " ugnot to `" + string(r.report.publisher) + "` · score " +
+			number(r.report.value) + " · " + r.report.note + "\n")
+	}
+	return out.String()
+}
+
 func orderStatus(o *order) string {
 	if o.status == "open" && now() >= o.expires {
 		return "expired"
