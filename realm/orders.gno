@@ -132,3 +132,20 @@ func fillBuy(v *vault, o *order, s *strategy, at int64) {
 	o.fillPrice = price
 	o.settled = cost
 }
+
+func fillSell(v *vault, o *order, s *strategy) {
+	price := s.quote.bid
+	if price < o.limit {
+		panic("bid below sell limit")
+	}
+	proceeds := volume(o.units, price)
+	if o.units > v.positions[o.strategy] || proceeds > s.reserve || proceeds > moneyMax-v.balance {
+		panic("insufficient units, reserve or available balance capacity")
+	}
+	v.positions[o.strategy] -= o.units
+	s.supply -= o.units
+	s.reserve -= proceeds
+	v.balance += proceeds
+	o.fillPrice = price
+	o.settled = proceeds
+}
