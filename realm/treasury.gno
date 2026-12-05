@@ -167,6 +167,13 @@ func send(_ int, rlm realm, to address, amount int64) {
 	b.SendCoins(rlm.Address(), to, chain.NewCoins(chain.NewCoin(denom, amount)))
 }
 
+func spendToday(v *vault, now int64) int64 {
+	if v.day == now/daySeconds {
+		return v.dailySpent
+	}
+	return 0
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
