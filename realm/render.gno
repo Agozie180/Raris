@@ -1,6 +1,9 @@
 package raris
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 const pageSize = 12
 
@@ -55,6 +58,53 @@ func renderStrategy(id string) string {
 		if r.revision != 0 && r.publisher == s.providers[kind] && r.expires >= at {
 			out.WriteString("| " + kind + " | " + number(r.cost) + " | `" + string(r.publisher) + "` | " + number(r.revision) + " |\n")
 		}
+	}
+	return out.String()
+}
+
+func renderVault(owner address) string {
+	v := vaults[owner]
+	if v == nil {
+		return "# Treasury\n\nThis wallet has no treasury in Raris."
+	}
+	var out strings.Builder
+	out.WriteString("# Raris treasury\n\nWallet `" + string(owner) + "`.\n\n")
+	out.WriteString("| Balance (ugnot) | Spent today (ugnot) | Daily limit (ugnot) | Paused |\n| ---: | ---: | ---: | --- |\n")
+	out.WriteString("| " + number(v.balance) + " | " + number(spendToday(v, now())) + " | " +
+		number(v.limits.daily) + " | " + strconv.FormatBool(v.paused) + " |\n\n")
+	out.WriteString("Allocation limit " + number(v.limits.allocation) + " ugnot. Research limit " +
+		number(v.limits.research) + " ugnot per run. Agent approval threshold " + number(v.limits.approval) + " ugnot.\n\n")
+	out.WriteString("Maximum risk " + number(v.limits.maxRisk) + "/100. Minimum confidence " +
+		number(v.limits.minConfidence) + "/100.\n\n")
+	if v.agent != "" {
+		out.WriteString("Delegated agent `" + string(v.agent) + "`.\n\n")
+	}
+	out.WriteString("## Positions\n\n")
+	if len(v.strategyIDs) == 0 {
+		out.WriteString("No strategies configured.\n")
+	}
+	for _, id := range v.strategyIDs {
+		if v.positions[id] > 0 || v.allowed[id] {
+			out.WriteString("- " + id + " · " + number(v.positions[id]) + " units · " +
+				number(v.allocated[id]) + " ugnot allocated · allowed " + strconv.FormatBool(v.allowed[id]) + "\n")
+		}
+	}
+	out.WriteString("\n## Recent research\n\n")
+	if len(v.runIDs) == 0 {
+		out.WriteString("No runs recorded.\n")
+	}
+	for i := len(v.runIDs) - 1; i >= 0 && i >= len(v.runIDs)-pageSize; i-- {
+		id := v.runIDs[i]
+		out.WriteString("- `:run/" + number(id) + "` · " + outcome(runs[id]) + "\n")
+	}
+	out.WriteString("\n## Recent orders\n\n")
+	if len(v.orderIDs) == 0 {
+		out.WriteString("No orders recorded.\n")
+	}
+	for i := len(v.orderIDs) - 1; i >= 0 && i >= len(v.orderIDs)-pageSize; i-- {
+		id := v.orderIDs[i]
+		o := orders[id]
+		out.WriteString("- `:order/" + number(id) + "` · " + o.side + " " + o.strategy + " · " + orderStatus(o) + "\n")
 	}
 	return out.String()
 }
