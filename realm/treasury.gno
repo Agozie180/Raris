@@ -16,3 +16,18 @@ type policy struct {
 	maxRisk       int64
 	minConfidence int64
 }
+
+type vault struct {
+	balance     int64
+	day         int64
+	dailySpent  int64
+	limits      policy
+	agent       address
+	paused      bool
+	allowed     map[string]bool
+	positions   map[string]int64
+	allocated   map[string]int64
+	strategyIDs []string
+	runIDs      []int64
+	orderIDs    []int64
+}
