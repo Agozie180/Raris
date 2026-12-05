@@ -195,3 +195,19 @@ func renderOrder(id int64) string {
 	}
 	return out.String()
 }
+
+// ReceiptCSV returns the immutable payment records for the given run.
+func ReceiptCSV(id int64) string {
+	d := runs[id]
+	if d == nil {
+		return ""
+	}
+	var out strings.Builder
+	out.WriteString("run,strategy,kind,revision,publisher,ugnot,score,valid_until_unix,note\n")
+	for _, r := range d.receipts {
+		out.WriteString(number(id) + "," + r.strategy + "," + r.kind + "," + number(r.report.revision) + "," +
+			string(r.report.publisher) + "," + number(r.report.cost) + "," + number(r.report.value) + "," +
+			number(r.report.expires) + "," + strconv.Quote(r.report.note) + "\n")
+	}
+	return out.String()
+}
