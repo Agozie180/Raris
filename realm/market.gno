@@ -19,3 +19,15 @@ type report struct {
 	expires   int64
 	note      string
 }
+
+type strategy struct {
+	operator  address
+	title     string
+	yield     int64
+	enabled   bool
+	reserve   int64
+	supply    int64
+	quote     quote
+	providers map[string]address
+	reports   map[string]report
+}
