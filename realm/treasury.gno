@@ -60,6 +60,10 @@ func noCoins(cur realm) address {
 	return who
 }
 
+func validMoney(n int64) bool {
+	return n > 0 && n <= moneyMax
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
