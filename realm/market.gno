@@ -69,3 +69,11 @@ func getStrategy(id string) *strategy {
 	}
 	return s
 }
+
+func marketOperator(id string, who address) *strategy {
+	s := getStrategy(id)
+	if s.operator != who {
+		panic("strategy operator required")
+	}
+	return s
+}
