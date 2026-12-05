@@ -20,3 +20,10 @@ type order struct {
 
 var nextOrderID int64
 var orders = make(map[int64]*order)
+
+func volume(units, price int64) int64 {
+	if units <= 0 || units > maxUnits || price <= 0 || price > maxPrice || !validMoney(units*price) {
+		panic("invalid units, price or order value")
+	}
+	return units * price
+}
