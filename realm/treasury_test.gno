@@ -19,6 +19,40 @@ func mustAbort(t *testing.T, want string, fn func()) {
 	}
 }
 
+func TestResearchSettlement(cur realm, t *testing.T) {
+	testing.SetRealm(testing.NewUserRealm(testPublisher))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 3_000}})
+	RegisterStrategy(cross(cur), "steady", "Steady strategy", 500)
+	RegisterStrategy(cross(cur), "flash", "Flash strategy", 9_400)
+	testing.SetOriginSend(nil)
+	PublishQuote(cross(cur), "steady", 90, 100)
+	PublishQuote(cross(cur), "flash", 90, 100)
+	for _, kind := range evidenceKinds {
+		SetProvider(cross(cur), "steady", kind, testPublisher)
+		score := int64(90)
+		if kind == "risk" {
+			score = 10
+		}
+		PublishEvidence(cross(cur), "steady", kind, 10, score, 600, "Signed test report")
+	}
+	SetProvider(cross(cur), "flash", "risk", testPublisher)
+	PublishEvidence(cross(cur), "flash", "risk", 10, 94, 600, "Extremely high risk")
+
+	testing.SetRealm(testing.NewUserRealm(testOwner))
+	Open(cross(cur), 400, 500, 100, 100, 50, 75)
+	Allow(cross(cur), "steady", true)
+	Allow(cross(cur), "flash", true)
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1_000}})
+	Deposit(cross(cur))
+	testing.SetOriginSend(nil)
+	pkg := chain.PackageAddress("gno.land/r/raris/raris")
+	testing.IssueCoins(pkg, chain.Coins{{"ugnot", 7_000}})
+
+	mustAbort(t, "research run limit exceeded", func() {
+		RunResearch(cross(cur), testOwner, "steady", 101)
+	})
+}
+
 func TestDayAndQuoteBoundaries(t *testing.T) {
 	v := &vault{balance: 500, limits: newPolicy(100, 150, 90, 0, 40, 80)}
 	dayStart := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC).Unix()
