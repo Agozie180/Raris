@@ -134,6 +134,12 @@ func SetAgent(cur realm, agent address) {
 	chain.Emit("AgentUpdated", "owner", string(owner), "agent", string(agent))
 }
 
+func Pause(cur realm, paused bool) {
+	owner := noCoins(cur)
+	getVault(owner).paused = paused
+	chain.Emit("PauseUpdated", "owner", string(owner), "paused", strconv.FormatBool(paused))
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
