@@ -112,3 +112,12 @@ func SetStrategyEnabled(cur realm, id string, enabled bool) {
 		s.quote = quote{}
 	}
 }
+
+func PublishQuote(cur realm, id string, bid, ask int64) {
+	s := marketOperator(id, noCoins(cur))
+	if !s.enabled || bid <= 0 || bid > ask || ask > maxPrice {
+		panic("invalid strategy quote")
+	}
+	s.quote = quote{bid, ask, now()}
+	chain.Emit("QuotePublished", "strategy", id, "bid", number(bid), "ask", number(ask))
+}
