@@ -87,6 +87,13 @@ func active(v *vault) {
 	}
 }
 
+func authorize(v *vault, owner, signer address) {
+	if signer != owner && signer != v.agent {
+		panic("treasury owner or agent required")
+	}
+	active(v)
+}
+
 func now() int64 {
 	return time.Now().Unix()
 }
