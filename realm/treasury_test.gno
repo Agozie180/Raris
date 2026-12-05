@@ -91,6 +91,20 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	mustAbort(t, "allocation limit exceeded", func() {
 		PlaceBuy(cross(cur), testOwner, runID, 3, 100, 500)
 	})
+
+	testing.SetRealm(testing.NewUserRealm(testOwner))
+	sellID := PlaceSell(cross(cur), "steady", 1, 95, 500)
+	mustAbort(t, "bid below sell limit", func() { FillOrder(cross(cur), sellID) })
+	Pause(cross(cur), true)
+	mustAbort(t, "treasury is paused", func() { FillOrder(cross(cur), sellID) })
+	Pause(cross(cur), false)
+	testing.SetRealm(testing.NewUserRealm(testPublisher))
+	PublishQuote(cross(cur), "steady", 99, 105)
+	FillOrder(cross(cur), sellID)
+	if vaults[testOwner].positions["steady"] != 1 || strategies["steady"].reserve != 3_101 ||
+		vaults[testOwner].balance != 829 || !strings.Contains(Render("order/"+number(sellID)), "Filled at 99") {
+		t.Fatal("sell did not redeem at the qualifying bid")
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
