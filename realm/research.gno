@@ -32,3 +32,6 @@ type decision struct {
 	receipts    []receipt
 	assessments []assessment
 }
+
+var nextRunID int64
+var runs = make(map[int64]*decision)
