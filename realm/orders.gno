@@ -107,3 +107,28 @@ func CancelOrder(cur realm, id int64) {
 	o.status = "cancelled"
 	chain.Emit("OrderCancelled", "order", number(id), "owner", string(owner))
 }
+
+func fillBuy(v *vault, o *order, s *strategy, at int64) {
+	buyDecision(v, o.owner, o.runID, at)
+	if !o.approved && o.signer != v.agent {
+		panic("agent no longer authorized")
+	}
+	price := s.quote.ask
+	if price > o.limit {
+		panic("ask exceeds buy limit")
+	}
+	cost := volume(o.units, price)
+	if cost > v.limits.allocation-v.allocated[o.strategy] || !o.approved && cost > v.limits.approval {
+		panic("allocation limit or owner approval required")
+	}
+	if cost > moneyMax-s.reserve || o.units > maxUnits-s.supply {
+		panic("market reserve or issued units limit exceeded")
+	}
+	debit(v, cost, at)
+	s.reserve += cost
+	s.supply += o.units
+	v.positions[o.strategy] += o.units
+	v.allocated[o.strategy] += cost
+	o.fillPrice = price
+	o.settled = cost
+}
