@@ -67,6 +67,11 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 		!strings.Contains(Render("run/"+number(runID)), "recommended steady") {
 		t.Fatal("research output did not include the recorded result")
 	}
+
+	limited := RunResearch(cross(cur), testOwner, "steady", 20)
+	if runs[limited].choice != "" || runs[limited].spent != 20 {
+		t.Fatal("research must abstain when the purchased evidence is insufficient")
+	}
 }
 
 func TestDayAndQuoteBoundaries(t *testing.T) {
