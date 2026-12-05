@@ -137,3 +137,18 @@ func SetProvider(cur realm, id, kind string, provider address) {
 	}
 	s.providers[kind] = provider
 }
+
+func PublishEvidence(cur realm, id, kind string, price, score, validFor int64, note string) {
+	who := noCoins(cur)
+	s := getStrategy(id)
+	if !sourceKind(kind) || s.providers[kind] != who {
+		panic("evidence publisher required")
+	}
+	if !validMoney(price) || score < 0 || score > 100 || validFor <= 0 ||
+		validFor > evidenceMaxLife || !safeText(note, 120) {
+		panic("invalid evidence")
+	}
+	revision := s.reports[kind].revision + 1
+	s.reports[kind] = report{who, price, score, revision, now() + validFor, note}
+	chain.Emit("EvidencePublished", "strategy", id, "kind", kind, "revision", number(revision), "ugnot", number(price))
+}
