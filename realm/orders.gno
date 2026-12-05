@@ -42,6 +42,23 @@ func buyDecision(v *vault, owner address, runID, at int64) *decision {
 	return d
 }
 
+func PlaceBuy(cur realm, owner address, runID, units, limit, validFor int64) int64 {
+	signer := noCoins(cur)
+	v := getVault(owner)
+	authorize(v, owner, signer)
+	at := now()
+	d := buyDecision(v, owner, runID, at)
+	cost := volume(units, limit)
+	if cost > v.limits.allocation-v.allocated[d.choice] {
+		panic("allocation limit exceeded")
+	}
+	if validFor <= 0 || validFor > recommendationLife || validFor > recommendationLife-(at-d.when) {
+		panic("buy order must expire within the recommendation window")
+	}
+	return saveOrder(v, &order{owner: owner, signer: signer, strategy: d.choice, side: "buy",
+		status: "open", units: units, limit: limit, expires: at + validFor, runID: runID, approved: signer == owner})
+}
+
 func saveOrder(v *vault, o *order) int64 {
 	nextOrderID++
 	orders[nextOrderID] = o
