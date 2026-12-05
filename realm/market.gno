@@ -94,3 +94,13 @@ func RegisterStrategy(cur realm, id, title string, yieldBPS int64) {
 	}
 	chain.Emit("StrategyRegistered", "strategy", id, "operator", string(who), "reserve", number(amount))
 }
+
+func FundStrategy(cur realm, id string) {
+	_, amount := payment(cur)
+	s := getStrategy(id)
+	if amount > moneyMax-s.reserve {
+		panic("strategy reserve limit")
+	}
+	s.reserve += amount
+	chain.Emit("StrategyFunded", "strategy", id, "ugnot", number(amount))
+}
