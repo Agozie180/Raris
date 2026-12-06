@@ -139,6 +139,77 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	if orders[third].status != "open" || vaults[testOwner].balance != 810 {
 		t.Fatal("stale evidence must leave the treasury and order unchanged")
 	}
+	runExport := RunJSON(runID)
+	if !strings.Contains(runExport, `"outcome":"recommended"`) ||
+		!strings.Contains(runExport, `"recommended_strategy":"steady"`) ||
+		!strings.Contains(runExport, `"spent_ugnot":"50"`) ||
+		!strings.Contains(runExport, `"result":"risk-limit"`) ||
+		!strings.Contains(runExport, `"note":"Signed test report"`) ||
+		!strings.Contains(RunJSON(limited), `"outcome":"abstained"`) {
+		t.Fatalf("unexpected research export: %s", runExport)
+	}
+	sellExport := OrderJSON(sellID)
+	openExport := OrderJSON(third)
+	if !strings.Contains(sellExport, `"status":"filled"`) ||
+		!strings.Contains(sellExport, `"settled_amount":"99"`) ||
+		!strings.Contains(sellExport, `"settled_unit":"ugnot"`) ||
+		!strings.Contains(openExport, `"research_run_id":"`+number(runID)+`"`) ||
+		strings.Contains(openExport, `"settled_amount"`) {
+		t.Fatalf("unexpected order exports: %s, %s", sellExport, openExport)
+	}
+	if RunJSON(0) != "null" || OrderJSON(0) != "null" {
+		t.Fatal("unknown IDs must return JSON null")
+	}
+}
+
+func TestResearchKeepsOneReviewFunded(cur realm, t *testing.T) {
+	owner := chain.PackageAddress("gno.land/r/raris/testresearch")
+	shortlist := "first-review,budget-review,last-screen"
+	ids := strings.Split(shortlist, ",")
+	testing.SetRealm(testing.NewUserRealm(testPublisher))
+	testing.SetOriginSend(chain.Coins{{"ugnot", 3_000}})
+	RegisterStrategy(cross(cur), ids[0], "First review", 500)
+	RegisterStrategy(cross(cur), ids[1], "Budget review", 300)
+	RegisterStrategy(cross(cur), ids[2], "Last screen", 100)
+	testing.SetOriginSend(nil)
+	for i, id := range ids {
+		PublishQuote(cross(cur), id, 90, 100)
+		SetProvider(cross(cur), id, "risk", testPublisher)
+		risk := int64(10)
+		if i == 2 {
+			risk = 90
+		}
+		PublishEvidence(cross(cur), id, "risk", 10, risk, 600, "Risk report")
+	}
+	for i, id := range ids[:2] {
+		for _, kind := range []string{"liquidity", "diligence", "market"} {
+			SetProvider(cross(cur), id, kind, testPublisher)
+			PublishEvidence(cross(cur), id, kind, 10-5*int64(i), 90, 600, "Review report")
+		}
+	}
+	testing.SetRealm(testing.NewUserRealm(owner))
+	Open(cross(cur), 400, 500, 100, 100, 50, 75)
+	for _, id := range ids {
+		Allow(cross(cur), id, true)
+	}
+	testing.SetOriginSend(chain.Coins{{"ugnot", 1_000}})
+	Deposit(cross(cur))
+	testing.SetOriginSend(nil)
+	pkg := chain.PackageAddress("gno.land/r/raris/raris")
+	testing.IssueCoins(pkg, chain.Coins{{"ugnot", 10_000}})
+
+	reserved := runs[RunResearch(cross(cur), owner, shortlist, 40)]
+	if reserved.choice != ids[0] || reserved.spent != 40 || len(reserved.receipts) != 4 ||
+		reserved.assessments[1].reason != "budget-reserved-for-review" ||
+		reserved.assessments[2].reason != "budget-reserved-for-review" {
+		t.Fatalf("later screening consumed the review reserve: %v", reserved)
+	}
+	cheaper := runs[RunResearch(cross(cur), owner, shortlist, 50)]
+	if cheaper.choice != ids[1] || cheaper.spent != 45 || len(cheaper.receipts) != 6 ||
+		cheaper.assessments[0].reason != "insufficient-evidence-budget" ||
+		cheaper.assessments[2].reason != "risk-limit" {
+		t.Fatalf("the remaining budget did not complete the affordable review: %v", cheaper)
+	}
 }
 
 func TestSwapBuyCeilingIncludesNativeResearch(t *testing.T) {

@@ -109,31 +109,56 @@ func RunResearch(cur realm, owner address, ids string, budget int64) int64 {
 		panic("research budget exceeds treasury balance or daily limit")
 	}
 	d := &decision{owner: owner, signer: signer, when: at, budget: budget, assessments: candidateList(ids)}
-	// Screen the full shortlist before buying deeper evidence.
+	// Once a candidate passes screening, reserve enough to finish a review.
+	reviewCosts := make([]int64, len(d.assessments))
+	var reserved int64
 	for i := range d.assessments {
 		row := &d.assessments[i]
 		if !v.allowed[row.id] {
 			continue
 		}
-		risk := buyEvidence(0, cur, v, d, row.id, "risk")
-		row.reason = "missing-risk"
+		risk := availableEvidence(v, row.id, "risk", at)
 		if risk.revision == 0 {
+			row.reason = "missing-risk"
 			continue
 		}
+		left := d.budget - d.spent
+		if risk.cost > left {
+			row.reason = "insufficient-screening-budget"
+			continue
+		}
+		if risk.cost > left-reserved {
+			row.reason = "budget-reserved-for-review"
+			continue
+		}
+		buyEvidence(0, cur, v, d, row.id, "risk")
 		row.risk = risk.value
-		row.reason = "risk-screened"
 		if row.risk > v.limits.maxRisk {
 			row.reason = "risk-limit"
+			continue
+		}
+		row.reason = "risk-screened"
+		cost := reviewCost(v, row, at, d.budget-d.spent)
+		reviewCosts[i] = cost
+		if cost > 0 && (reserved == 0 || cost < reserved) {
+			reserved = cost
+		}
+	}
+
+	// Spend the reserve on a complete review before attempting any other bundle.
+	for i, cost := range reviewCosts {
+		if cost > 0 && cost <= d.budget-d.spent {
+			evaluate(0, cur, v, d, &d.assessments[i], at)
+			break
 		}
 	}
 
 	var best int64
 	for i := range d.assessments {
 		row := &d.assessments[i]
-		if row.reason != "risk-screened" {
-			continue
+		if row.reason == "risk-screened" {
+			evaluate(0, cur, v, d, row, at)
 		}
-		evaluate(0, cur, v, d, row, at)
 		if row.reason == "eligible" && (d.choice == "" || row.score > best) {
 			d.choice = row.id
 			d.risk = row.risk
@@ -149,26 +174,39 @@ func RunResearch(cur realm, owner address, ids string, budget int64) int64 {
 	return nextRunID
 }
 
-func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64) {
+func reviewCost(v *vault, row *assessment, at, budget int64) int64 {
 	s := strategies[row.id]
 	if s.swapToken != "" {
 		row.wrappedReserve, row.tokenReserve = poolBalances(s)
 		if row.wrappedReserve <= 0 || row.tokenReserve <= 0 {
 			row.reason = "pool-unfunded"
-			return
+			return 0
 		}
 	} else if !currentQuote(s, at) {
 		row.reason = "stale-quote"
-		return
+		return 0
 	}
-	// Both reports are required. Check availability and the combined price
-	// before buying either, so an incomplete bundle does not consume budget.
 	liquidity := availableEvidence(v, row.id, "liquidity", at)
 	diligence := availableEvidence(v, row.id, "diligence", at)
 	if liquidity.revision == 0 || diligence.revision == 0 {
 		row.reason = "missing-liquidity-or-diligence"
-		return
+		return 0
 	}
+	required := liquidity.cost + diligence.cost
+	if required > budget {
+		row.reason = "insufficient-evidence-budget"
+		return 0
+	}
+	market := availableEvidence(v, row.id, "market", at)
+	if market.cost <= budget-required {
+		return required + market.cost
+	}
+	return required
+}
+
+func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64) {
+	liquidity := availableEvidence(v, row.id, "liquidity", at)
+	diligence := availableEvidence(v, row.id, "diligence", at)
 	if liquidity.cost+diligence.cost > d.budget-d.spent {
 		row.reason = "insufficient-evidence-budget"
 		return
@@ -183,7 +221,7 @@ func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64
 		row.reason = "policy-rejected"
 		return
 	}
-	y := s.yield
+	y := strategies[row.id].yield
 	if y > 1_500 {
 		y = 1_500
 	}

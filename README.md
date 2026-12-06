@@ -6,6 +6,20 @@ Raris v2 is live on Onyx. The original deployment still serves its demo-market h
 
 The Onyx walkthrough paid for four reports, bought 0.1 tUSD for 0.100553 wGNOT, and sold 0.1 tUSD for 0.099651 wGNOT. [Research run](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/1) · [Buy](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/2) · [Sell](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/3)
 
+## Gnome Tavern Hackathon
+
+Raris is built for the Gnome Tavern Hackathon on Gno.land’s Onyx testnet (`onyx-1`). It gives a treasury owner a way to delegate research and buy order placement, cap how much the delegate can spend, and trace a completed buy back to the reports and recommendation that authorized it. [Gnome Tavern Hackathon](https://dorahacks.io/hackathon/gnome-tavern/detail)
+
+## Onyx demo
+
+Research run 1 spent 40,000 of its 50,000 ugnot budget. The run page shows the recommendation, the pool balances at review time, and all four paid evidence receipts.
+
+[![Onyx research run showing the tUSD recommendation and four paid evidence receipts](docs/images/onyx-research-run.png)](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/1)
+
+Limit order 2 bought 100,000 tUSD base units for 100,553 wrapped base units, within its ceiling of 110,000. The order page records the research run ID beside the fill.
+
+[![Filled GnoSwap buy showing the 110000 wrapped base unit limit and 100553 actual cost](docs/images/onyx-buy-order.png)](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/2)
+
 ## Research and execution
 
 Raris screens candidates before paying for deeper evidence and stores each purchase, rejection, and recommendation in a Gno realm. The treasury owner can delegate research and buy orders, choose eligible strategies, pin evidence publishers, require approval above a threshold, and pause execution.
@@ -21,6 +35,12 @@ Raris supports two venues.
 
 The cumulative allocation cap applies per strategy. The UTC daily cap covers both research payments and buys. The per-run cap covers evidence purchases. GnoSwap buys also check the remaining daily and allocation limits, the wrapped balance, any applicable owner approval, and the actual amount received. Sells return the proceeds to the treasury. Any wallet can submit a fill transaction, and each order settles at most once.
 
+### What we plan to build next
+
+- Publish a multi-candidate Onyx walkthrough that shows a candidate failing its risk screen and another finishing its review within the same budget.
+- Add independently operated evidence publishers. Treasury owners can already pin a publisher per strategy and report type with `SetEvidencePublisher`.
+- Add wallet actions and report downloads to the treasury interface so owners can review, approve, and audit orders from one page.
+
 ## Test
 
 Run with Gno v1.8.1 on Linux or WSL.
@@ -33,6 +53,8 @@ gno test -v .
 ```
 
 Set `GNOROOT` to a matching Gno source tree if the binary cannot locate its standard library. Tests cover research payments, abstention, publisher and revision checks, shared spending limits, delegated approval, quote expiry, order replay, and withdrawals.
+
+The budget tests cover a run that skips later screens to keep one review funded and a run that completes a cheaper review after screening more candidates. The settlement test also checks JSON records for recommendations, abstentions, open orders, and fills.
 
 ## Deploy on Onyx
 
@@ -57,6 +79,8 @@ gnokey query -remote "$RPC" -data "$REALM" vm/qpkgmeta_json
 ```
 
 Wait for the package status to become `live` before calling the realm. [Onyx network](https://docs.gno.land/resources/gnoland-networks) · [Testnet faucet](https://faucet.gno.land) · [Gnokey guide](https://docs.gno.land/users/interact-with-gnokey)
+
+Choose an unused package path when deploying the current source under an address that already has `/raris/v2`.
 
 ## Run a GnoSwap order
 
@@ -113,5 +137,16 @@ Use the order IDs returned by the placement transactions. The order page records
 ```sh
 gnokey query -remote "$RPC" -data "$REALM.ReceiptCSV($RUN_ID)" vm/qeval
 ```
+
+### Export decisions and settlements
+
+Deploy the current source to use the JSON queries. The screenshots above show the existing Onyx v2 deployment.
+
+```sh
+gnokey query -remote "$RPC" -data "$REALM.RunJSON($RUN_ID)" vm/qeval
+gnokey query -remote "$RPC" -data "$REALM.OrderJSON($BUY_ID)" vm/qeval
+```
+
+`RunJSON` includes the recommendation or abstention, budget and spend in ugnot, candidate assessments, pool snapshots when checked, and paid report revisions. `OrderJSON` includes the venue, side, expiry, limit and its unit, approval, and the linked research run for a buy. Filled orders include the settled amount, currency unit, and executor. Integer values are decimal strings so consumers can retain full precision. An unknown ID returns `null`.
 
 The project is distributed under the [MIT license](LICENSE).
