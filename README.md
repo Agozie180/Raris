@@ -4,6 +4,8 @@ Raris is an on-chain treasury for Gno.land. It buys strategy research within a b
 
 Raris v2 is live on Onyx. The original deployment still serves its demo-market history. [Raris v2](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Original deployment](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris)
 
+The Onyx walkthrough paid for four reports, bought 0.1 tUSD for 0.100553 wGNOT, and sold 0.1 tUSD for 0.099651 wGNOT. [Research run](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/1) · [Buy](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/2) · [Sell](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/3)
+
 ## Research and execution
 
 Raris screens candidates before paying for deeper evidence and stores each purchase, rejection, and recommendation in a Gno realm. The treasury owner can delegate research and buy orders, choose eligible strategies, pin evidence publishers, require approval above a threshold, and pause execution.
@@ -73,7 +75,7 @@ call() {
   for value do args+=(-args "$value"); done
   if [ -n "$send" ]; then args+=(-send "$send"); fi
   gnokey maketx call -remote "$RPC" -chainid onyx-1 -broadcast \
-    -gas-fee 500000ugnot -gas-wanted 120000000 -max-deposit 20000000ugnot \
+    -gas-fee 500000ugnot -gas-wanted 300000000 -max-deposit 20000000ugnot \
     -pkgpath "$package" -func "$fn" "${args[@]}" "$KEY"
 }
 
