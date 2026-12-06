@@ -17,12 +17,14 @@ type receipt struct {
 }
 
 type assessment struct {
-	id         string
-	rank       int64
-	risk       int64
-	confidence int64
-	score      int64
-	reason     string
+	id             string
+	rank           int64
+	risk           int64
+	confidence     int64
+	score          int64
+	reason         string
+	wrappedReserve int64
+	tokenReserve   int64
 }
 
 type decision struct {
@@ -41,6 +43,24 @@ type decision struct {
 var nextRunID int64
 var runs = make(map[int64]*decision)
 var evidenceKinds = []string{"market", "risk", "liquidity", "diligence"}
+
+// SetEvidencePublisher lets the treasury owner pin a specific publisher.
+// Calling with an empty address removes the pin for this evidence category.
+func SetEvidencePublisher(cur realm, id, kind string, publisher address) {
+	owner := noCoins(cur)
+	v := getVault(owner)
+	getStrategy(id)
+	if !sourceKind(kind) {
+		panic("unknown evidence kind")
+	}
+	key := id + "/" + kind
+	if publisher == "" {
+		delete(v.evidencePublishers, key)
+	} else {
+		v.evidencePublishers[key] = publisher
+	}
+	chain.Emit("EvidencePublisherSet", "owner", string(owner), "strategy", id, "kind", kind, "publisher", string(publisher))
+}
 
 func candidateList(ids string) []assessment {
 	if len(ids) > maxCandidates*25 {
@@ -131,16 +151,30 @@ func RunResearch(cur realm, owner address, ids string, budget int64) int64 {
 
 func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64) {
 	s := strategies[row.id]
-	if !currentQuote(s, at) {
+	if s.swapToken != "" {
+		row.wrappedReserve, row.tokenReserve = poolBalances(s)
+		if row.wrappedReserve <= 0 || row.tokenReserve <= 0 {
+			row.reason = "pool-unfunded"
+			return
+		}
+	} else if !currentQuote(s, at) {
 		row.reason = "stale-quote"
 		return
 	}
-	liquidity := buyEvidence(0, rlm, v, d, row.id, "liquidity")
-	diligence := buyEvidence(0, rlm, v, d, row.id, "diligence")
+	// Both reports are required. Check availability and the combined price
+	// before buying either, so an incomplete bundle does not consume budget.
+	liquidity := availableEvidence(v, row.id, "liquidity", at)
+	diligence := availableEvidence(v, row.id, "diligence", at)
 	if liquidity.revision == 0 || diligence.revision == 0 {
 		row.reason = "missing-liquidity-or-diligence"
 		return
 	}
+	if liquidity.cost+diligence.cost > d.budget-d.spent {
+		row.reason = "insufficient-evidence-budget"
+		return
+	}
+	buyEvidence(0, rlm, v, d, row.id, "liquidity")
+	buyEvidence(0, rlm, v, d, row.id, "diligence")
 	market := buyEvidence(0, rlm, v, d, row.id, "market")
 	// Scores from market, liquidity and diligence are favorable when high.
 	row.risk = (2*row.risk + (100 - liquidity.value) + (100 - diligence.value)) / 4
@@ -157,10 +191,33 @@ func evaluate(_ int, rlm realm, v *vault, d *decision, row *assessment, at int64
 	row.reason = "eligible"
 }
 
-func buyEvidence(_ int, rlm realm, v *vault, d *decision, id, kind string) report {
+func availableEvidence(v *vault, id, kind string, at int64) report {
 	s := strategies[id]
 	r := s.reports[kind]
-	if r.revision == 0 || r.publisher != s.providers[kind] || r.expires < d.when || r.cost > d.budget-d.spent {
+	pin := v.evidencePublishers[id+"/"+kind]
+	if r.revision == 0 || r.publisher != s.providers[kind] || r.expires <= at ||
+		pin != "" && r.publisher != pin {
+		return report{}
+	}
+	return r
+}
+
+func evidenceCurrent(v *vault, d *decision, at int64) bool {
+	for _, receipt := range d.receipts {
+		if receipt.strategy != d.choice {
+			continue
+		}
+		current := availableEvidence(v, d.choice, receipt.kind, at)
+		if current.revision != receipt.report.revision || current.publisher != receipt.report.publisher {
+			return false
+		}
+	}
+	return true
+}
+
+func buyEvidence(_ int, rlm realm, v *vault, d *decision, id, kind string) report {
+	r := availableEvidence(v, id, kind, d.when)
+	if r.revision == 0 || r.cost > d.budget-d.spent {
 		return report{}
 	}
 	debit(v, r.cost, d.when)

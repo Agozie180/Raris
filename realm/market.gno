@@ -23,6 +23,9 @@ type report struct {
 }
 
 type strategy struct {
+	swapToken string
+	poolPath  string
+	poolFee   string
 	operator  address
 	title     string
 	yield     int64
@@ -83,21 +86,30 @@ func marketOperator(id string, who address) *strategy {
 // RegisterStrategy opens a quote market and deposits its initial redemption reserve.
 func RegisterStrategy(cur realm, id, title string, yieldBPS int64) {
 	who, amount := payment(cur)
+	s := registerStrategy(who, id, title, yieldBPS)
+	s.reserve = amount
+	chain.Emit("StrategyRegistered", "strategy", id, "operator", string(who), "reserve", number(amount))
+}
+
+func registerStrategy(who address, id, title string, yieldBPS int64) *strategy {
 	if !validID(id) || !safeText(title, 64) || yieldBPS < 0 || yieldBPS > 100_000 ||
 		strategies[id] != nil {
 		panic("invalid or unavailable strategy")
 	}
 	strategyIDs = append(strategyIDs, id)
 	strategies[id] = &strategy{
-		operator: who, title: title, yield: yieldBPS, enabled: true, reserve: amount,
+		operator: who, title: title, yield: yieldBPS, enabled: true,
 		providers: make(map[string]address), reports: make(map[string]report),
 	}
-	chain.Emit("StrategyRegistered", "strategy", id, "operator", string(who), "reserve", number(amount))
+	return strategies[id]
 }
 
 func FundStrategy(cur realm, id string) {
 	_, amount := payment(cur)
 	s := getStrategy(id)
+	if s.swapToken != "" {
+		panic("GnoSwap strategies use pool liquidity")
+	}
 	if amount > moneyMax-s.reserve {
 		panic("strategy reserve limit")
 	}
@@ -115,7 +127,7 @@ func SetStrategyEnabled(cur realm, id string, enabled bool) {
 
 func PublishQuote(cur realm, id string, bid, ask int64) {
 	s := marketOperator(id, noCoins(cur))
-	if !s.enabled || bid <= 0 || bid > ask || ask > maxPrice {
+	if !s.enabled || s.swapToken != "" || bid <= 0 || bid > ask || ask > maxPrice {
 		panic("invalid strategy quote")
 	}
 	s.quote = quote{bid, ask, now()}

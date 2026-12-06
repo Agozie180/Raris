@@ -42,26 +42,34 @@ func Render(path string) string {
 func renderMarket(offset int) string {
 	var out strings.Builder
 	out.WriteString("# Raris\n\nResearch strategies, manage a GNOT treasury, and settle limit orders.\n\n")
-	out.WriteString("Prices and balances are in ugnot. One GNOT equals 1,000,000 ugnot. Market operators publish quotes for test strategy units.\n\n")
+	out.WriteString("GnoSwap orders settle in wrapped GNOT. Demo markets settle in native GNOT using operator quotes.\n\n")
 	out.WriteString("Open a wallet dashboard at `:treasury/YOUR_GNO_ADDRESS`. See a market and its report prices at `:strategy/ID`. View callable functions with `$help`.\n\n")
 	out.WriteString("## Strategy markets\n\n")
 	if len(strategyIDs) == 0 {
 		out.WriteString("No strategy markets have been listed.")
 		return out.String()
 	}
-	out.WriteString("| ID | Strategy | Advertised yield (bps) | Bid | Ask | Reserve | Quote |\n| --- | --- | ---: | ---: | ---: | ---: | --- |\n")
+	out.WriteString("| ID | Strategy | Advertised yield (bps) | Venue | Bid | Ask | Status |\n| --- | --- | ---: | --- | ---: | ---: | --- |\n")
 	at := now()
 	for i := offset; i < len(strategyIDs) && i < offset+pageSize; i++ {
 		id := strategyIDs[i]
 		s := strategies[id]
+		prefix := "| " + id + " | " + s.title + " | " + number(s.yield)
+		if s.swapToken != "" {
+			status := "enabled"
+			if !s.enabled {
+				status = "disabled"
+			}
+			out.WriteString(prefix + " | GnoSwap | — | — | " + status + " |\n")
+			continue
+		}
 		status := "stale"
 		if currentQuote(s, at) {
 			status = "current"
 		} else if !s.enabled {
 			status = "disabled"
 		}
-		out.WriteString("| " + id + " | " + s.title + " | " + number(s.yield) + " | " +
-			number(s.quote.bid) + " | " + number(s.quote.ask) + " | " + number(s.reserve) + " | " + status + " |\n")
+		out.WriteString(prefix + " | Demo | " + number(s.quote.bid) + " | " + number(s.quote.ask) + " | " + status + " |\n")
 	}
 	if offset+pageSize < len(strategyIDs) {
 		out.WriteString("\nNext page `:markets/" + number(int64(offset+pageSize)) + "`.\n")
@@ -76,10 +84,16 @@ func renderStrategy(id string) string {
 	}
 	var out strings.Builder
 	out.WriteString("# " + s.title + "\n\nStrategy `" + id + "` · Operator `" + string(s.operator) + "`.\n\n")
-	out.WriteString("Advertised yield " + number(s.yield) + " bps. Reserve " + number(s.reserve) + " ugnot.\n\n")
+	out.WriteString("Advertised yield " + number(s.yield) + " bps.\n\n")
 	at := now()
-	if currentQuote(s, at) {
-		out.WriteString("Bid " + number(s.quote.bid) + " ugnot · Ask " + number(s.quote.ask) + " ugnot.\n\n")
+	if s.swapToken != "" {
+		wrapped, units := poolBalances(s)
+		out.WriteString("GnoSwap pool `" + s.poolPath + "`. Pool balances are " +
+			number(wrapped) + " wrapped base units and " + number(units) + " asset base units.\n\n")
+		out.WriteString("Use `SwapQuote` to simulate the exact order size.\n\n")
+	} else if currentQuote(s, at) {
+		out.WriteString("Bid " + number(s.quote.bid) + " ugnot · Ask " + number(s.quote.ask) +
+			" ugnot. Reserve " + number(s.reserve) + " ugnot.\n\n")
 	} else {
 		out.WriteString("No current quote.\n\n")
 	}
@@ -87,7 +101,7 @@ func renderStrategy(id string) string {
 	out.WriteString("| Type | Price (ugnot) | Publisher | Revision |\n| --- | ---: | --- | ---: |\n")
 	for _, kind := range evidenceKinds {
 		r := s.reports[kind]
-		if r.revision != 0 && r.publisher == s.providers[kind] && r.expires >= at {
+		if r.revision != 0 && r.publisher == s.providers[kind] && r.expires > at {
 			out.WriteString("| " + kind + " | " + number(r.cost) + " | `" + string(r.publisher) + "` | " + number(r.revision) + " |\n")
 		}
 	}
@@ -104,6 +118,7 @@ func renderVault(owner address) string {
 	out.WriteString("| Balance (ugnot) | Spent today (ugnot) | Daily limit (ugnot) | Paused |\n| ---: | ---: | ---: | --- |\n")
 	out.WriteString("| " + number(v.balance) + " | " + number(spendToday(v, now())) + " | " +
 		number(v.limits.daily) + " | " + strconv.FormatBool(v.paused) + " |\n\n")
+	out.WriteString("Wrapped balance " + number(v.wrapped) + " base units.\n\n")
 	out.WriteString("Allocation limit " + number(v.limits.allocation) + " ugnot. Research limit " +
 		number(v.limits.research) + " ugnot per run. Agent approval threshold " + number(v.limits.approval) + " ugnot.\n\n")
 	out.WriteString("Maximum risk " + number(v.limits.maxRisk) + "/100. Minimum confidence " +
@@ -160,6 +175,12 @@ func renderRun(id int64) string {
 	for _, a := range d.assessments {
 		out.WriteString("| " + a.id + " | " + number(a.risk) + " | " + number(a.confidence) + " | " + a.reason + " |\n")
 	}
+	for _, a := range d.assessments {
+		if a.wrappedReserve > 0 && a.tokenReserve > 0 {
+			out.WriteString("\nGnoSwap pool snapshot for " + a.id + " held " +
+				number(a.wrappedReserve) + " wrapped base units and " + number(a.tokenReserve) + " asset base units.\n")
+		}
+	}
 	out.WriteString("\n## Paid evidence receipts\n\n")
 	for _, r := range d.receipts {
 		out.WriteString("- " + r.strategy + " · " + r.kind + " revision " + number(r.report.revision) +
@@ -182,16 +203,26 @@ func renderOrder(id int64) string {
 		return "Order unavailable."
 	}
 	var out strings.Builder
+	s := strategies[o.strategy]
+	limitUnit := " ugnot per unit"
+	if s.swapToken != "" {
+		limitUnit = " wrapped base units total"
+	}
 	out.WriteString("# Limit order " + number(id) + "\n\n" + o.side + " " + number(o.units) + " " + o.strategy +
-		" units. Limit " + number(o.limit) + " ugnot per unit. Status **" + orderStatus(o) + "**.\n\n")
+		" units. Limit " + number(o.limit) + limitUnit + ". Status **" + orderStatus(o) + "**.\n\n")
 	out.WriteString("Owner `" + string(o.owner) + "`. Submitted by `" + string(o.signer) + "`.\n\n")
 	if o.runID != 0 {
 		out.WriteString("Research `:run/" + number(o.runID) + "`. Explicit owner approval " +
 			strconv.FormatBool(o.approved) + ".\n\n")
 	}
 	if o.status == "filled" {
-		out.WriteString("Filled at " + number(o.fillPrice) + " ugnot per unit. Settled " + number(o.settled) +
-			" ugnot. Executor `" + string(o.executor) + "`.\n")
+		if s.swapToken != "" {
+			out.WriteString("Swapped " + number(o.units) + " base units of `" + s.swapToken +
+				"` for " + number(o.settled) + " wrapped base units.\n\n")
+		} else {
+			out.WriteString("Filled at " + number(o.fillPrice) + " ugnot per unit. Settled " + number(o.settled) + " ugnot.\n\n")
+		}
+		out.WriteString("Executor `" + string(o.executor) + "`.\n")
 	}
 	return out.String()
 }

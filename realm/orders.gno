@@ -30,6 +30,16 @@ func volume(units, price int64) int64 {
 	return units * price
 }
 
+func orderLimit(s *strategy, units, limit int64) int64 {
+	if s.swapToken == "" {
+		return volume(units, limit)
+	}
+	if !validMoney(units) || !validMoney(limit) {
+		panic("invalid swap units or total order limit")
+	}
+	return limit
+}
+
 func buyDecision(v *vault, owner address, runID, at int64) *decision {
 	d := runs[runID]
 	if d == nil || d.owner != owner || d.choice == "" ||
@@ -38,6 +48,9 @@ func buyDecision(v *vault, owner address, runID, at int64) *decision {
 	}
 	if !v.allowed[d.choice] || d.risk > v.limits.maxRisk || d.confidence < v.limits.minConfidence {
 		panic("recommendation no longer meets the treasury policy")
+	}
+	if !evidenceCurrent(v, d, at) {
+		panic("recommendation evidence has changed or expired")
 	}
 	return d
 }
@@ -48,7 +61,7 @@ func PlaceBuy(cur realm, owner address, runID, units, limit, validFor int64) int
 	authorize(v, owner, signer)
 	at := now()
 	d := buyDecision(v, owner, runID, at)
-	cost := volume(units, limit)
+	cost := orderLimit(getStrategy(d.choice), units, limit)
 	if cost > v.limits.allocation-v.allocated[d.choice] {
 		panic("allocation limit exceeded")
 	}
@@ -63,7 +76,7 @@ func PlaceSell(cur realm, id string, units, limit, validFor int64) int64 {
 	owner := noCoins(cur)
 	v := getVault(owner)
 	active(v)
-	volume(units, limit)
+	orderLimit(getStrategy(id), units, limit)
 	if validFor <= 0 || validFor > maxOrderLife || units > v.positions[id] {
 		panic("invalid sell expiry or insufficient units")
 	}
@@ -120,25 +133,35 @@ func FillOrder(cur realm, id int64) {
 		panic("order has expired")
 	}
 	s := getStrategy(o.strategy)
-	if !currentQuote(s, at) {
-		panic("a fresh strategy quote is required")
-	}
-	if o.side == "buy" {
-		fillBuy(v, o, s, at)
+	if s.swapToken != "" {
+		fillSwap(0, cur, v, o, s, at)
+		chain.Emit("SwapOrderFilled", "order", number(id), "owner", string(o.owner),
+			"side", o.side, "asset", s.swapToken, "units", number(o.units), "wugnot", number(o.settled))
 	} else {
-		fillSell(v, o, s)
+		if !currentQuote(s, at) {
+			panic("a fresh strategy quote is required")
+		}
+		if o.side == "buy" {
+			fillBuy(v, o, s, at)
+		} else {
+			fillSell(v, o, s)
+		}
+		chain.Emit("OrderFilled", "order", number(id), "owner", string(o.owner),
+			"side", o.side, "price", number(o.fillPrice), "ugnot", number(o.settled))
 	}
 	o.status = "filled"
 	o.executor = executor
-	chain.Emit("OrderFilled", "order", number(id), "owner", string(o.owner),
-		"side", o.side, "price", number(o.fillPrice), "ugnot", number(o.settled))
 }
 
-func fillBuy(v *vault, o *order, s *strategy, at int64) {
+func confirmBuy(v *vault, o *order, at int64) {
 	buyDecision(v, o.owner, o.runID, at)
 	if !o.approved && o.signer != v.agent {
 		panic("agent no longer authorized")
 	}
+}
+
+func fillBuy(v *vault, o *order, s *strategy, at int64) {
+	confirmBuy(v, o, at)
 	price := s.quote.ask
 	if price > o.limit {
 		panic("ask exceeds buy limit")

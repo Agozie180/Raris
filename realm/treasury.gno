@@ -26,21 +26,28 @@ type policy struct {
 }
 
 type vault struct {
-	balance     int64
-	day         int64
-	dailySpent  int64
-	limits      policy
-	agent       address
-	paused      bool
-	allowed     map[string]bool
-	positions   map[string]int64
-	allocated   map[string]int64
-	strategyIDs []string
-	runIDs      []int64
-	orderIDs    []int64
+	balance            int64
+	wrapped            int64
+	day                int64
+	dailySpent         int64
+	limits             policy
+	agent              address
+	paused             bool
+	allowed            map[string]bool
+	evidencePublishers map[string]address
+	positions          map[string]int64
+	allocated          map[string]int64
+	strategyIDs        []string
+	runIDs             []int64
+	orderIDs           []int64
 }
 
 var vaults = make(map[address]*vault)
+
+// TreasuryAddress returns the realm address that holds treasury funds.
+func TreasuryAddress() address {
+	return unsafe.CurrentRealm().Address()
+}
 
 func number(n int64) string {
 	return strconv.FormatInt(n, 10)
@@ -105,10 +112,11 @@ func Open(cur realm, allocation, daily, research, approval, maxRisk, minConfiden
 		panic("treasury already exists")
 	}
 	vaults[owner] = &vault{
-		limits:    newPolicy(allocation, daily, research, approval, maxRisk, minConfidence),
-		allowed:   make(map[string]bool),
-		positions: make(map[string]int64),
-		allocated: make(map[string]int64),
+		limits:             newPolicy(allocation, daily, research, approval, maxRisk, minConfidence),
+		allowed:            make(map[string]bool),
+		positions:          make(map[string]int64),
+		allocated:          make(map[string]int64),
+		evidencePublishers: make(map[string]address),
 	}
 	chain.Emit("TreasuryOpened", "owner", string(owner))
 }
@@ -185,24 +193,38 @@ func spendToday(v *vault, now int64) int64 {
 	return 0
 }
 
-func available(v *vault, now int64) int64 {
-	left := v.limits.daily - spendToday(v, now)
-	if left < 0 {
+func dailyHeadroom(v *vault, at int64) int64 {
+	ceiling := v.limits.daily - spendToday(v, at)
+	if ceiling < 0 {
 		return 0
 	}
-	if left < v.balance {
-		return left
-	}
-	return v.balance
+	return ceiling
+}
+
+func available(v *vault, now int64) int64 {
+	return minimum(v.balance, dailyHeadroom(v, now))
 }
 
 func debit(v *vault, amount, now int64) {
 	if !validMoney(amount) || amount > available(v, now) {
 		panic("treasury balance or daily limit exceeded")
 	}
-	v.dailySpent = spendToday(v, now) + amount
-	v.day = now / daySeconds
+	chargeDay(v, amount, now)
 	v.balance -= amount
+}
+
+func chargeDay(v *vault, amount, at int64) {
+	v.dailySpent = spendToday(v, at) + amount
+	v.day = at / daySeconds
+}
+
+func minimum(amount int64, limits ...int64) int64 {
+	for _, limit := range limits {
+		if limit < amount {
+			amount = limit
+		}
+	}
+	return amount
 }
 
 func now() int64 {

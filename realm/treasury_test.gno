@@ -69,8 +69,8 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	}
 
 	limited := RunResearch(cross(cur), testOwner, "steady", 20)
-	if runs[limited].choice != "" || runs[limited].spent != 20 {
-		t.Fatal("research must abstain when the purchased evidence is insufficient")
+	if runs[limited].choice != "" || runs[limited].spent != 10 {
+		t.Fatal("research must abstain without purchasing a partial evidence bundle")
 	}
 
 	SetAgent(cross(cur), testKeeper)
@@ -84,7 +84,7 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(testKeeper))
 	FillOrder(cross(cur), orderID)
 	if vaults[testOwner].positions["steady"] != 2 || strategies["steady"].reserve != 3_200 ||
-		vaults[testOwner].balance != 730 || orders[orderID].executor != testKeeper {
+		vaults[testOwner].balance != 740 || orders[orderID].executor != testKeeper {
 		t.Fatal("buy did not settle exactly once at the on-chain quote")
 	}
 	mustAbort(t, "order is not open", func() { FillOrder(cross(cur), orderID) })
@@ -102,7 +102,7 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	PublishQuote(cross(cur), "steady", 99, 105)
 	FillOrder(cross(cur), sellID)
 	if vaults[testOwner].positions["steady"] != 1 || strategies["steady"].reserve != 3_101 ||
-		vaults[testOwner].balance != 829 || !strings.Contains(Render("order/"+number(sellID)), "Filled at 99") {
+		vaults[testOwner].balance != 839 || !strings.Contains(Render("order/"+number(sellID)), "Filled at 99") {
 		t.Fatal("sell did not redeem at the qualifying bid")
 	}
 
@@ -116,13 +116,46 @@ func TestResearchSettlement(cur realm, t *testing.T) {
 	mustAbort(t, "treasury balance or daily limit exceeded", func() {
 		FillOrder(cross(cur), second)
 	})
-	if orders[second].status != "open" || vaults[testOwner].balance != 829 {
+	if orders[second].status != "open" || vaults[testOwner].balance != 839 {
 		t.Fatal("failed fill altered treasury or order")
 	}
 	CancelOrder(cross(cur), second)
 	Withdraw(cross(cur), 29)
-	if vaults[testOwner].balance != 800 || b.GetCoin(testOwner, denom) != 29 {
+	if vaults[testOwner].balance != 810 || b.GetCoin(testOwner, denom) != 29 {
 		t.Fatal("withdrawal did not move ugnot to the owner")
+	}
+
+	SetEvidencePublisher(cross(cur), "steady", "risk", testKeeper)
+	mustAbort(t, "recommendation evidence has changed or expired", func() {
+		PlaceBuy(cross(cur), testOwner, runID, 1, 90, 500)
+	})
+	SetEvidencePublisher(cross(cur), "steady", "risk", "")
+	third := PlaceBuy(cross(cur), testOwner, runID, 1, 90, 500)
+	testing.SetRealm(testing.NewUserRealm(testPublisher))
+	PublishEvidence(cross(cur), "steady", "risk", 10, 90, 600, "Updated risk report")
+	mustAbort(t, "recommendation evidence has changed or expired", func() {
+		FillOrder(cross(cur), third)
+	})
+	if orders[third].status != "open" || vaults[testOwner].balance != 810 {
+		t.Fatal("stale evidence must leave the treasury and order unchanged")
+	}
+}
+
+func TestSwapBuyCeilingIncludesNativeResearch(t *testing.T) {
+	v := &vault{balance: 500, wrapped: 400, limits: newPolicy(300, 400, 100, 75, 40, 80),
+		allocated: map[string]int64{"pool": 100}}
+	at := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC).Unix()
+	chargeDay(v, 250, at)
+	o := &order{strategy: "pool", limit: 280}
+	if ceiling := swapBuyCeiling(v, o, at); ceiling != 75 {
+		t.Fatalf("delegated fill ceiling is %d, want 75", ceiling)
+	}
+	o.approved = true
+	if ceiling := swapBuyCeiling(v, o, at); ceiling != 150 {
+		t.Fatalf("daily fill ceiling is %d, want 150", ceiling)
+	}
+	if ceiling := swapBuyCeiling(v, o, at+daySeconds); ceiling != 200 {
+		t.Fatalf("cumulative fill ceiling is %d, want 200", ceiling)
 	}
 }
 
