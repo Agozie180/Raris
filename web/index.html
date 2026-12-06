@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7fb">
+    <meta name="description" content="View Raris treasury balances, research decisions, and limit orders on Gno.land Onyx.">
+    <title>Raris · Onyx Treasury</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <aside class="sidebar" aria-label="Raris navigation">
+      <a href="#overview" class="brand"><span class="brand-mark" aria-hidden="true"></span>Raris</a>
+      <nav class="main-nav" aria-label="Workspace">
+        <a href="#overview" data-view="overview" aria-current="page"><span class="icon icon-overview" aria-hidden="true"></span>Overview</a>
+        <a href="#research" data-view="research"><span class="icon icon-research" aria-hidden="true"></span>Research</a>
+        <a href="#orders" data-view="orders"><span class="icon icon-orders" aria-hidden="true">⇄</span>Orders</a>
+        <a href="#markets" data-view="markets"><span class="icon icon-markets" aria-hidden="true"></span>Markets</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="network-mark" aria-hidden="true"><i></i></div>
+        <div><strong>Onyx testnet</strong><small>Gno.land</small></div>
+        <a id="network-link" target="_blank" rel="noopener noreferrer" aria-label="Open the Raris realm on Gno.land">↗</a>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="breadcrumbs">Workspace <span aria-hidden="true">/</span> <strong id="crumb">Overview</strong></div>
+        <span class="mobile-network"><i></i> Onyx testnet</span>
+        <button class="wallet-button" type="button" id="wallet-button" aria-haspopup="dialog">
+          <span class="wallet-icon" aria-hidden="true"><i></i></span>
+          <span id="wallet-label">Treasury address</span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+      </header>
+      <main class="main" id="main" tabindex="-1">
+        <div class="page-heading">
+          <div><h1 id="page-title">Treasury overview</h1><p id="page-meta" role="status">Reading Onyx…</p></div>
+          <div class="page-actions">
+            <button type="button" class="button icon-button" id="refresh" aria-label="Refresh Onyx data" title="Refresh Onyx data"><span aria-hidden="true">↻</span></button>
+            <a class="button primary-button" id="explorer" target="_blank" rel="noopener noreferrer">View on Onyx <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div id="view"></div>
+        <noscript><p class="notice">Enable JavaScript to read the treasury from Onyx.</p></noscript>
+      </main>
+    </div>
+
+    <dialog id="detail-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-header"><h2 id="dialog-title"></h2><button type="button" class="button icon-button" id="close-dialog" aria-label="Close dialog">×</button></div>
+      <div id="dialog-body"></div>
+    </dialog>
+  </body>
+</html>

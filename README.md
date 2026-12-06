@@ -10,6 +10,14 @@ The Onyx walkthrough paid for four reports, bought 0.1 tUSD for 0.100553 wGNOT, 
 
 Raris is built for the Gnome Tavern Hackathon on Gno.land’s Onyx testnet (`onyx-1`). It gives a treasury owner a way to delegate research and buy order placement, cap how much the delegate can spend, and trace a completed buy back to the reports and recommendation that authorized it. [Gnome Tavern Hackathon](https://dorahacks.io/hackathon/gnome-tavern/detail)
 
+## Web dashboard
+
+From the repository root, start the dashboard and open it in your browser. It reads treasury balances, research decisions, markets, and settlements directly from Onyx. Use the address menu to view a different treasury. [Local dashboard](http://127.0.0.1:4173/)
+
+```sh
+python -m http.server 4173 --bind 127.0.0.1 --directory web
+```
+
 ## Onyx demo
 
 Research run 1 spent 40,000 of its 50,000 ugnot budget. The run page shows the recommendation, the pool balances at review time, and all four paid evidence receipts.
