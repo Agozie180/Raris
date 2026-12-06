@@ -1,96 +1,115 @@
 # Raris
 
-Raris is a Gno treasury that buys priced strategy evidence, records the reasoning behind a recommendation, and settles qualifying limit orders. The project uses an original implementation in one Gno realm.
+Raris is an on-chain treasury for Gno.land. It buys strategy research within a budget, records the evidence behind each decision, and settles buy and sell limit orders under wallet-defined policies.
 
-Raris is live on `onyx-1`. [Open Raris](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris)
+Raris v2 is live on Onyx. The original deployment still serves its demo-market history. [Raris v2](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Original deployment](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris)
 
-## What runs on-chain
+## Research and execution
 
-- Each wallet can fund a treasury with native GNOT, delegate research and buy orders, allowlist strategies, pause execution, and withdraw uncommitted balance.
-- Research screens up to eight strategies, then buys liquidity, due diligence and market reports within the budget. The contract pays each evidence publisher in ugnot and records what it bought. A deterministic scorer recommends a strategy or abstains.
-- The allocation cap limits cumulative gross buys for each strategy. A sell returns funds to the treasury but leaves cumulative purchases and daily spend recorded. The UTC daily cap covers research and purchases. Every run also has a separate on-chain spending cap.
-- A buy fills at the ask if it is at or below the limit. A sell fills at the bid if it is at or above the limit. A wallet submits the fill transaction. The realm checks the current quote, expiry, authorization and balances again before settling. Successful fills are final and cannot be repeated.
-- The realm renders the market, treasury activity, and transaction details. Evidence receipts are also queryable as CSV.
+Raris screens candidates before paying for deeper evidence and stores each purchase, rejection, and recommendation in a Gno realm. The treasury owner can delegate research and buy orders, choose eligible strategies, pin evidence publishers, require approval above a threshold, and pause execution.
 
-The strategy markets use operator-published quotes for internal test units. A buy credits units and sends ugnot from treasury accounting to that market's reserve. A sell retires units and pays ugnot from the reserve. Quote updates and reports are signed transactions, and the demo uses seeded test data. Reports and receipts are public on-chain. Published quotes can move before execution, so an order's price limit applies to the quote at the moment of fill.
+Research reports carry a publisher, revision, score, price, and expiry. A run pays the publisher in native GNOT and checks the full price of the required liquidity and due diligence reports before buying either. If evidence is insufficient or a policy threshold fails, the run can abstain. A replaced, expired, or newly disallowed report invalidates a recommendation for execution. Reports and receipts are public, and publisher scores are attestations.
+
+Raris supports two venues.
+
+| Venue | Funding | Order limit | Settlement |
+| --- | --- | --- | --- |
+| GnoSwap | Wrapped GNOT approved and transferred into the treasury | Total wrapped GNOT for a fixed quantity of token base units | An exact-output buy or exact-input sell against the registered pool |
+| Demo market | Native GNOT | ugnot per strategy unit | Operator quotes and an on-chain redemption reserve |
+
+The cumulative allocation cap applies per strategy. The UTC daily cap covers both research payments and buys. The per-run cap covers evidence purchases. GnoSwap buys also check the remaining daily and allocation limits, the wrapped balance, any applicable owner approval, and the actual amount received. Sells return the proceeds to the treasury. Any wallet can submit a fill transaction, and each order settles at most once.
 
 ## Test
 
-Run from the repository root with the Gno CLI.
+Run with Gno v1.8.1 on Linux or WSL.
 
 ```sh
 cd realm
+gno mod download -remote-overrides gno.land=https://rpc.onyx.testnets.gno.land
+gno lint .
 gno test -v .
 ```
 
-Set `GNOROOT=/path/to/gno` if the Gno binary needs help finding its standard library. Tests cover real banker transfers inside the Gno VM, strategy selection and abstention, allocation and research limits, daily and quote boundaries, owner approval, pause, buy and sell price limits, cancellation and duplicate settlement.
+Set `GNOROOT` to a matching Gno source tree if the binary cannot locate its standard library. Tests cover research payments, abstention, publisher and revision checks, shared spending limits, delegated approval, quote expiry, order replay, and withdrawals.
 
-## Deploy to Onyx
+## Deploy on Onyx
 
-Use `gnokey`, a funded Onyx key, and the key's address namespace. The checked-in module path is for local tests. The commands below stage just the production modules and update the module path before uploading.
+Use a funded Onyx key. Run the following from the repository root. Set `OWNER` to the address of `KEY`.
 
 ```sh
-export GNOKEY=gnokey
 export RPC=https://rpc.onyx.testnets.gno.land
 export KEY=raris
 export OWNER=g1_your_onyx_address
-export REALM="gno.land/r/$OWNER/raris"
-export STAGE="$(mktemp -d)"
-cp realm/treasury.gno realm/market.gno realm/research.gno realm/orders.gno realm/render.gno "$STAGE/"
+export REALM="gno.land/r/$OWNER/raris/v2"
+STAGE="$(mktemp -d)"
+for file in realm/*.gno; do
+  case "$file" in *_test.gno) continue ;; esac
+  cp "$file" "$STAGE/"
+done
 printf 'module = "%s"\ngno = "0.9"\n' "$REALM" > "$STAGE/gnomod.toml"
 
-"$GNOKEY" maketx addpkg -remote "$RPC" -chainid onyx-1 -broadcast \
-  -gas-fee 10000000ugnot -gas-wanted 65000000 -max-deposit 20000000ugnot \
+gnokey maketx addpkg -remote "$RPC" -chainid onyx-1 -broadcast \
+  -gas-fee 3000000ugnot -gas-wanted 120000000 -max-deposit 20000000ugnot \
   -pkgpath "$REALM" -pkgdir "$STAGE" "$KEY"
+gnokey query -remote "$RPC" -data "$REALM" vm/qpkgmeta_json
 ```
 
-Check the transaction result after uploading. Onyx initially parks new packages for its approval service. The realm opens at `https://onyx.testnets.gno.land/r/$OWNER/raris` once active. [Onyx network](https://docs.gno.land/resources/gnoland-networks) · [Onyx faucet](https://faucet.gno.land) · [Gnokey guide](https://docs.gno.land/users/interact-with-gnokey)
+Wait for the package status to become `live` before calling the realm. [Onyx network](https://docs.gno.land/resources/gnoland-networks) · [Testnet faucet](https://faucet.gno.land) · [Gnokey guide](https://docs.gno.land/users/interact-with-gnokey)
 
-## Demo after activation
+## Run a GnoSwap order
 
-The examples use one wallet to seed and operate a test market, then use its treasury to buy and sell. They require about 10 GNOT in test reserves plus transaction fees. Every number passed to a method is an integer. One GNOT equals 1,000,000 ugnot.
+These commands use the Onyx wGNOT/tUSD pool for an example. In this walkthrough the deployment wallet also publishes four demonstration reports. Use your own unused strategy ID on a shared deployment. One GNOT or wGNOT equals 1,000,000 base units, and this tUSD has six decimals.
 
 ```sh
+WRAPPER=gno.land/r/gnoland/wugnot
+TOKEN=gno.land/r/g14czcnuxrsl9erkuwzh406rc73629rg7swqymqs/tusd.tUSD
+STRATEGY=tusd-pool
+TREASURY_ADDRESS="$(gnokey query -remote "$RPC" -data "$REALM.TreasuryAddress()" vm/qeval | grep -oE 'g1[a-z0-9]{38}')"
+
 call() {
-  local fn="$1"
-  local amount="$2"
-  shift 2
+  local package="$1" fn="$2" send="$3"
+  shift 3
   local args=()
-  for item in "$@"; do args+=(-args "$item"); done
-  if [ -n "$amount" ]; then args+=(-send "$amount"); fi
-  "$GNOKEY" maketx call -remote "$RPC" -chainid onyx-1 -broadcast \
-    -gas-fee 1000000ugnot -gas-wanted 20000000 -max-deposit 20000000ugnot -pkgpath "$REALM" -func "$fn" "${args[@]}" "$KEY"
+  for value do args+=(-args "$value"); done
+  if [ -n "$send" ]; then args+=(-send "$send"); fi
+  gnokey maketx call -remote "$RPC" -chainid onyx-1 -broadcast \
+    -gas-fee 500000ugnot -gas-wanted 120000000 -max-deposit 20000000ugnot \
+    -pkgpath "$package" -func "$fn" "${args[@]}" "$KEY"
 }
 
-call Open '' 2000000 4000000 100000 500000 50 75
-call Deposit 5000000ugnot
-call RegisterStrategy 5000000ugnot orchard 'Orchard demo strategy' 600
-call Allow '' orchard true
+call "$REALM" Open '' 2000000 3000000 100000 500000 50 75
+call "$REALM" Deposit 500000ugnot
+call "$WRAPPER" Deposit 1000000ugnot
+call "$WRAPPER" Approve '' "$TREASURY_ADDRESS" 1000000
+call "$REALM" DepositWrapped '' 1000000
+
+call "$REALM" RegisterSwapStrategy '' "$STRATEGY" 'tUSD on GnoSwap' 0 "$TOKEN" 3000
+call "$REALM" Allow '' "$STRATEGY" true
 for kind in market risk liquidity diligence; do
-  call SetProvider '' orchard "$kind" "$OWNER"
+  call "$REALM" SetProvider '' "$STRATEGY" "$kind" "$OWNER"
   score=90
   if [ "$kind" = risk ]; then score=15; fi
-  call PublishEvidence '' orchard "$kind" 10000 "$score" 3600 'Demo publisher evidence'
+  call "$REALM" PublishEvidence '' "$STRATEGY" "$kind" 10000 "$score" 3600 'Onyx demonstration report'
 done
-call PublishQuote '' orchard 90000 110000
-call RunResearch '' "$OWNER" orchard 50000
+call "$REALM" RunResearch '' "$OWNER" "$STRATEGY" 50000
 ```
 
-Read the run ID from the transaction result. Place a buy at a limit of 100,000 ugnot per unit. The initial 110,000 ask leaves it open. Update the quote and fill at 99,000 ugnot per unit, then place and fill a sell for one unit.
+Use the run ID returned by `RunResearch`. Preview the exchange amounts and choose total limits for the fixed order size. These examples buy and sell 100,000 tUSD base units.
 
 ```sh
-call PlaceBuy '' "$OWNER" "$RUN_ID" 2 100000 1800
-call PublishQuote '' orchard 93000 99000
-call FillOrder '' "$BUY_ID"
-call PlaceSell '' orchard 1 95000 1800
-call PublishQuote '' orchard 97000 102000
-call FillOrder '' "$SELL_ID"
+gnokey query -remote "$RPC" -data "$REALM.SwapQuote(\"$STRATEGY\",\"buy\",100000)" vm/qeval
+call "$REALM" PlaceBuy '' "$OWNER" "$RUN_ID" 100000 110000 1800
+call "$REALM" FillOrder '' "$BUY_ID"
+
+gnokey query -remote "$RPC" -data "$REALM.SwapQuote(\"$STRATEGY\",\"sell\",100000)" vm/qeval
+call "$REALM" PlaceSell '' "$STRATEGY" 100000 90000 1800
+call "$REALM" FillOrder '' "$SELL_ID"
 ```
 
-Use the order IDs returned by the corresponding place transactions for `BUY_ID` and `SELL_ID`. Append `:treasury/$OWNER`, `:run/$RUN_ID`, or `:order/$BUY_ID` to the realm URL for the activity views. Add `$help` to the realm URL to see callable functions.
-
-Query a run's evidence receipts with `gnokey`.
+Use the order IDs returned by the placement transactions. The order page records the exact settled amounts. Append `:treasury/$OWNER`, `:run/$RUN_ID`, or `:order/$BUY_ID` to the realm URL to inspect activity. Evidence receipts are available as CSV.
 
 ```sh
-"$GNOKEY" query -remote "$RPC" -data "$REALM.ReceiptCSV($RUN_ID)" vm/qeval
+gnokey query -remote "$RPC" -data "$REALM.ReceiptCSV($RUN_ID)" vm/qeval
 ```
+
+The project is distributed under the [MIT license](LICENSE).
