@@ -1,4 +1,5 @@
 import { demoWallet, isWallet, market, markets, onyxLink, order, research, treasury } from './onyx.js';
+import { canApproveOrder, reportDownload, requestAdenaApproval } from './treasury-tools.js';
 
 const screens = { overview: 'Treasury overview', research: 'Research', orders: 'Orders', markets: 'Markets' };
 const newWallet = new URL(location.href).searchParams.get('wallet');
@@ -26,6 +27,7 @@ const integers = new Intl.NumberFormat('en-US');
 const utc = new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone: 'UTC' });
 let refreshId = 0;
 let detailId = 0;
+const approvalRequests = new Map();
 
 function h(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -235,6 +237,17 @@ function onyxAction(path) {
   return `<div class="dialog-actions"><a class="button primary-button" href="${onyxLink(path)}" target="_blank" rel="noopener noreferrer">View on Onyx <span aria-hidden="true">↗</span></a></div>`;
 }
 
+function recordTools(kind, id, approval = false) {
+  const pending = approval ? approvalRequests.get(id) : undefined;
+  const button = (action, label, style = 'button', disabled = false) =>
+    `<button type="button" class="${style}" data-record-action="${action}" data-id="${h(id)}"${disabled ? ' disabled' : ''}>${label}</button>`;
+  return `<div class="record-tools"><div class="record-buttons">
+    ${approval ? button('approve', 'Approve in Adena', 'button primary-button', Boolean(pending)) : ''}
+    ${button(kind, kind === 'order' ? 'Download order JSON' : 'Download run JSON')}
+    ${kind === 'research' ? button('receipts', 'Download receipts CSV') : ''}
+  </div><p class="record-status" role="status">${pending ?? ''}</p></div>`;
+}
+
 function showDialog(title, content) {
   dialogTitle.textContent = title;
   dialogBody.innerHTML = content;
@@ -284,6 +297,7 @@ function orderDialog(item) {
     ${item.run ? field('Owner approval', item.approved ? 'Approved' : 'No approval recorded') : ''}
     ${field('Treasury owner', h(item.owner), true)}${field('Submitted by', h(item.signer), true)}
     ${item.executor ? field('Executed by', h(item.executor), true) : ''}
+    ${field('Order actions', recordTools('order', item.id, canApproveOrder(item) && item.owner === state.wallet), true)}
   </dl>${onyxAction(`order/${item.id}`)}`;
 }
 
@@ -295,6 +309,7 @@ function researchDialog(run) {
   </dl><h3 class="dialog-section">Candidate assessments</h3>${table('Candidate assessments', [['Strategy'], ['Risk', true], ['Confidence', true], ['Result']], rows)}
   <h3 class="dialog-section">Paid evidence</h3>${run.receipts.length ? run.receipts.map(receipt => `<div class="receipt"><div><strong>${h(capitalize(receipt.type))} · ${h(nameOf(receipt.strategy))}</strong>
     <small>Revision ${h(receipt.revision)} · Score ${h(receipt.score)} · ${h(short(receipt.publisher))}</small><small>${h(receipt.note)}</small></div>${amount(receipt.amount, 'GNOT')}</div>`).join('') : message('No evidence purchases.')}
+  ${recordTools('research', run.id)}
   ${onyxAction(`run/${run.id}`)}`;
 }
 
@@ -323,6 +338,85 @@ async function openRecord(type, id) {
     if (serial === detailId && dialog.open) dialogBody.innerHTML = message('This record could not be loaded.', true) + onyxAction(path);
   }
 }
+
+async function approveFromDialog(id, button, status) {
+  if (approvalRequests.has(id)) throw new Error(approvalRequests.get(id));
+  const pending = 'Waiting for the Adena approval.';
+  const sent = 'Approval submitted. Check the order on Onyx to confirm.';
+  approvalRequests.set(id, pending);
+  try {
+    status.textContent = 'Checking the order on Onyx…';
+    const current = await order(id);
+    if (activeApprovalButton(id) !== button) return;
+    if (current.owner !== state.wallet) throw new Error('Open the order from the owner’s treasury.');
+    if (!canApproveOrder(current)) {
+      approvalRequests.delete(id);
+      state.orderDetails.set(id, current);
+      dialogBody.innerHTML = orderDialog(current);
+      dialogBody.querySelector('button[data-record-action="order"]').focus();
+      return;
+    }
+    status.textContent = 'Review the approval request in Adena.';
+    await requestAdenaApproval(window.adena, current);
+    approvalRequests.set(id, sent);
+    status.textContent = sent;
+    const updated = await order(id).catch(() => null);
+    if (updated?.approved && updated.owner === state.wallet) {
+      approvalRequests.delete(id);
+      state.orderDetails.set(id, updated);
+      if (activeApprovalButton(id)) {
+        dialogBody.innerHTML = orderDialog(updated);
+        dialogBody.querySelector('.record-status').textContent = 'Owner approval confirmed on Onyx.';
+        dialogBody.querySelector('button[data-record-action="order"]').focus();
+      }
+    }
+  } finally {
+    if (approvalRequests.get(id) === pending) approvalRequests.delete(id);
+    const active = activeApprovalButton(id);
+    if (active && active !== button) {
+      active.disabled = approvalRequests.has(id);
+      active.closest('.record-tools').querySelector('.record-status').textContent = approvalRequests.get(id) ?? '';
+    }
+  }
+}
+
+function activeApprovalButton(id) {
+  const button = dialogBody.querySelector('button[data-record-action="approve"]');
+  return dialog.open && button?.dataset.id === id ? button : null;
+}
+
+function saveReport({ filename, type, content }) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+dialogBody.addEventListener('click', async event => {
+  const button = event.target.closest('button[data-record-action]');
+  if (!button || button.disabled) return;
+  const { recordAction, id } = button.dataset;
+  const status = button.closest('.record-tools').querySelector('.record-status');
+  button.disabled = true;
+  status.classList.remove('error');
+  try {
+    if (recordAction === 'approve') await approveFromDialog(id, button, status);
+    else {
+      status.textContent = 'Preparing the download…';
+      saveReport(await reportDownload(recordAction, id));
+      status.textContent = 'Download ready.';
+    }
+  } catch (error) {
+    status.classList.add('error');
+    status.textContent = error instanceof Error ? error.message : 'The request could not be completed.';
+  } finally {
+    button.disabled = recordAction === 'approve' && approvalRequests.has(id);
+  }
+});
 
 refreshButton.addEventListener('click', refresh);
 document.querySelector('#network-link').href = onyxLink();

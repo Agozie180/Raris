@@ -4,7 +4,7 @@ Raris is an on-chain treasury for Gno.land. It buys strategy research within a b
 
 Raris v2 is live on Onyx. The original deployment still serves its demo-market history. [Raris v2](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Original deployment](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris)
 
-The Onyx walkthrough paid for four reports, bought 0.1 tUSD for 0.100553 wGNOT, and sold 0.1 tUSD for 0.099651 wGNOT. [Research run](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/1) · [Buy](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/2) · [Sell](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/3)
+The initial v2 walkthrough paid for four reports, bought 0.1 tUSD for 0.100553 wGNOT, and sold 0.1 tUSD for 0.099651 wGNOT. [Research run](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/1) · [Buy](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/2) · [Sell](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/3)
 
 ## Gnome Tavern Hackathon
 
@@ -18,7 +18,11 @@ From the repository root, start the dashboard and open it in your browser. It re
 python -m http.server 4173 --bind 127.0.0.1 --directory web
 ```
 
+Open a research run to download its record or receipts. An open delegated buy can be approved with the owner's Adena wallet. Publishers can use their own Onyx wallet to publish GnoSwap liquidity reports. [Publisher and dashboard guide](docs/treasury-tools.md)
+
 ## Onyx demo
+
+In research run 2, a delegate screened two candidates on a 50,000 ugnot budget. The higher-risk candidate failed its screen, and tUSD passed a full review. The owner approved the delegate's buy, which filled on GnoSwap at 0.100554 wGNOT for 0.1 tUSD. [Research run 2](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:run/2) · [Filled buy 4](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:order/4) · [Delegated walkthrough](docs/onyx-delegated-run.md)
 
 Research run 1 spent 40,000 of its 50,000 ugnot budget. The run page shows the recommendation, the pool balances at review time, and all four paid evidence receipts.
 
@@ -45,7 +49,6 @@ The cumulative allocation cap applies per strategy. The UTC daily cap covers bot
 
 ### What we plan to build next
 
-- Publish a multi-candidate Onyx walkthrough that shows a candidate failing its risk screen and another finishing its review within the same budget.
 - Add independently operated evidence publishers. Treasury owners can already pin a publisher per strategy and report type with `SetEvidencePublisher`.
 - Add wallet actions and report downloads to the treasury interface so owners can review, approve, and audit orders from one page.
 

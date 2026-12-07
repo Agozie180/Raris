@@ -2,6 +2,8 @@ const rpc = 'https://rpc.onyx.testnets.gno.land/abci_query';
 export const demoWallet = 'g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2';
 const realm = `gno.land/r/${demoWallet}/raris/v2`;
 const explorer = `https://onyx.testnets.${realm}`;
+export const onyxNetwork = { chainId: 'onyx-1', rpcUrl: new URL(rpc).origin };
+export { realm as onyxRealm };
 
 export function isWallet(address) {
   return /^g1[023456789acdefghjklmnpqrstuvwxyz]{38}$/.test(address ?? '');
@@ -87,4 +89,27 @@ export async function order(id) {
     asset: swap?.[1]?.split('.').at(-1), settled: settlement === undefined ? null : Number(settlement),
     fillPrice: sale ? Number(sale[1]) : null, executor, run: approval?.[1], approved: approval?.[2] === 'true',
   };
+}
+
+export function isRecordId(id) {
+  return typeof id === 'string' && /^[1-9]\d{0,18}$/.test(id) && BigInt(id) <= 9_223_372_036_854_775_807n;
+}
+
+export async function receiptCSV(id) {
+  if (!isRecordId(id)) throw new Error('Enter a valid research run ID.');
+  const utf8 = new TextEncoder().encode(`${realm}.ReceiptCSV(${id})`);
+  const hex = Array.from(utf8, byte => byte.toString(16).padStart(2, '0')).join('');
+  const url = new URL(rpc);
+  url.search = new URLSearchParams({ path: '"vm/qeval"', data: `0x${hex}` });
+  const response = await fetch(url, { signal: AbortSignal.timeout(12_000) });
+  if (!response.ok) throw new Error('The Onyx node is unavailable.');
+  const result = (await response.json()).result?.response?.ResponseBase;
+  if (!result?.Data || result.Error) throw new Error('Onyx could not return the receipts.');
+  const text = new TextDecoder().decode(Uint8Array.from(atob(result.Data), char => char.charCodeAt(0)));
+  const quoted = text.trim().match(/^\((".*") string\)$/)?.[1];
+  const csv = quoted && JSON.parse(quoted);
+  if (!csv?.startsWith('run,strategy,kind,revision,publisher,ugnot,score,valid_until_unix,note\n')) {
+    throw new Error('Onyx returned an unexpected receipt export.');
+  }
+  return csv;
 }

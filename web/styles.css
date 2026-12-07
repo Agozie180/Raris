@@ -380,6 +380,12 @@ dialog::backdrop { background: #18142f61; backdrop-filter: blur(2px); }
 .receipt { display: flex; gap: 10px; justify-content: space-between; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .receipt small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.35; }
 .dialog-actions { margin-top: 14px; }
+.record-tools { margin-top: 14px; }
+.field-list .record-tools { margin-top: 0; }
+.record-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.record-status { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.5; margin: 0; }
+.record-status:not(:empty) { margin-top: 8px; }
+.record-status.error { color: #8f4029; }
 .wallet-form label { display: block; font-size: 13px; font-weight: 650; }
 .wallet-form input { display: block; width: 100%; border: 1px solid #d7d9e5; margin-top: 6px; padding: 10px; border-radius: 8px; color: var(--ink); background: #fff; }
 .wallet-form .form-actions { display: flex; margin-top: 17px; gap: 12px; flex-wrap: wrap; }
