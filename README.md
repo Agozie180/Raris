@@ -1,5 +1,12 @@
 # Raris
 
+[![Live demo on Onyx](https://img.shields.io/badge/Live%20demo-Onyx-2563eb)](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2:treasury/g1nyx87fyrfdh2hmd69ywaaw7ac4avqa3d2907tu)
+[![Gno lint and tests](https://github.com/Agozie180/Raris/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/Agozie180/Raris/actions/workflows/verify.yml)
+[![Gno v1.8.1](https://img.shields.io/badge/Gno-v1.8.1-0e7490)](https://github.com/gnolang/gno/releases/tag/v1.8.1)
+[![MIT License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+
+[Judge guide](judge.md)
+
 Raris is an on-chain treasury for Gno.land. It buys strategy research within a budget, records the evidence behind each decision, and settles buy and sell limit orders under wallet-defined policies.
 
 Raris v2 is live on Onyx. The original deployment still serves its demo-market history. [Raris v2](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Original deployment](https://onyx.testnets.gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris)
