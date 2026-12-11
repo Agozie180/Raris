@@ -1,6 +1,8 @@
 # Delegated research and settlement on Onyx
 
-This walkthrough uses three funded Onyx wallets. The owner configures the treasury and approves the buy. The delegate runs the research, places the order, and submits the fill. The publisher signs demonstration reports for both candidates. The high-yield candidate uses Raris's demo market, and the tUSD candidate uses the Onyx GnoSwap pool.
+This walkthrough uses three funded wallets on Onyx (`onyx-1`). The owner configures the treasury and approves the buy. The delegate runs the research, places the order, and submits the fill. The publisher signs demonstration reports for both candidates. The high-yield candidate uses Raris's demo market, and the tUSD candidate uses the Onyx GnoSwap pool.
+
+The recorded wallets, research runs, and fills below belong to Onyx. For mainnet (`gnoland-1`), use the realm URL and RPC in the deployment reference. [Mainnet realm](https://gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Mainnet deployment and verification](../README.md#mainnet-deployment)
 
 ## Recorded Onyx run
 

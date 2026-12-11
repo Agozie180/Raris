@@ -1,5 +1,7 @@
 # Evidence publishing, approvals, and downloads
 
+The dashboard, Adena approval flow, and liquidity publisher in this guide use Onyx (`onyx-1`). For records created on mainnet (`gnoland-1`), query the mainnet realm through `https://rpc.gno.land` once its package is live. Its read-only exports include `ReceiptCSV`, `RunJSON`, and `OrderJSON`. [Mainnet realm](https://gno.land/r/g1z5h6r0fcx4wfd4ueky9d09alg5ljehfhtgl7z2/raris/v2) · [Mainnet deployment and verification](../README.md#mainnet-deployment) · [JSON query examples](../README.md#export-decisions-and-settlements)
+
 ## Publish liquidity evidence
 
 A publisher can run `scripts/publish-liquidity.py` with their own Onyx wallet. From the repository root, use Python 3 to preview the report. The preview reads the GnoSwap buy and sell quotes for the same trade size in a single Onyx query. The report records both quotes, the size in asset base units, and the Onyx observation time in Unix seconds. Its liquidity score starts at 100 and loses one point per 10 basis points of round-trip cost, rounded up and floored at zero.
